@@ -16,6 +16,7 @@ function esc(s) {
 const artikel = [
   {
     slug: 'wochenplan-erstellen',
+    papier: "Wer den Plan lieber an den Kühlschrank hängt: Essensplan, Einkaufsliste, Brotbox-Plan, Familienwoche und Ämterplan gibt es als <a href=\"https://www.etsy.com/de/listing/4642767048\">Vorlagen zum Ausdrucken</a> bei Etsy.",
     titel: 'Wochenplan fürs Familienessen: so stellst du ihn auf',
     kurz: 'Ein Gerüst mit festen Ankern schlägt sieben frei erfundene Gerichte.',
     beschreibung: 'Essensplan für die Woche aufstellen: mit festen Ankertagen, Vorratscheck und realistischen Zeitfenstern statt sieben frei erfundenen Gerichten.',
@@ -42,6 +43,7 @@ const artikel = [
   },
   {
     slug: 'was-koche-ich-diese-woche',
+    papier: "Für den Kühlschrank gibt es den <a href=\"https://www.etsy.com/de/listing/4642780143\">Essensplan als Vorlage zum Ausdrucken</a> bei Etsy.",
     seitentitel: 'Was koche ich diese Woche? So entscheidest du',
     titel: 'Was koche ich diese Woche? Ein Vorgehen statt einer Rezeptliste',
     kurz: 'Die Frage ist keine Ideenfrage. Sie ist eine Entscheidungsfrage.',
@@ -68,6 +70,7 @@ const artikel = [
   },
   {
     slug: 'einkaufsliste-erstellen',
+    papier: "Lieber auf Papier? Die <a href=\"https://www.etsy.com/de/listing/4642781057\">Einkaufsliste zum Ausdrucken</a>, nach Bereichen im Supermarkt sortiert, gibt es bei Etsy.",
     seitentitel: 'Einkaufsliste aus dem Essensplan erstellen',
     titel: 'Einkaufsliste aus dem Essensplan: warum die Reihenfolge entscheidet',
     kurz: 'Erst der Plan, dann die Liste. Andersherum kaufst du doppelt.',
@@ -119,6 +122,7 @@ const artikel = [
   },
   {
     slug: 'brotbox-ideen',
+    papier: "Für die Schulwoche gibt es den <a href=\"https://www.etsy.com/de/listing/4642781993\">Brotbox-Plan zum Ausdrucken</a> bei Etsy.",
     seitentitel: 'Brotbox für die Schulwoche: der Baukasten',
     titel: 'Brotbox für die Schulwoche: ein Baukasten statt täglicher Ideen',
     kurz: 'Vier Bausteine, jeden Morgen neu kombiniert.',
@@ -280,6 +284,7 @@ function seite(a) {
   });
   s += '  <hr class="sep">\n\n';
   s += '  <p>' + a.schluss + '</p>\n\n';
+  if (a.papier) s += '  <p>' + a.papier + '</p>\n\n';
   if (a.faq && a.faq.length) s += faqHtml(a.faq);
   s += '  <div class="cta-box">\n    <p>' + a.cta + '</p>\n    <a class="cta-btn" href="../../app/?von=artikel">Planer öffnen</a>\n  </div>\n\n';
   s += '  <div class="related">\n    <h3>Weiterlesen</h3>\n';
