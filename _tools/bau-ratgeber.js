@@ -189,7 +189,7 @@ function kopf(a) {
     inLanguage: 'de',
     datePublished: HEUTE,
     dateModified: GEAENDERT,
-    author: { '@type': 'Person', name: 'Tom Schönknecht' },
+    author: { '@type': 'Organization', name: 'Zettelini' },
     publisher: { '@type': 'Organization', name: 'Zettelini' },
     mainEntityOfPage: url
   };
