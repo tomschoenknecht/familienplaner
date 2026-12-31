@@ -34,7 +34,7 @@ const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 const RESTE = 'Schulessen oder Reste';
 
 /* ---------- Zustand ---------- */
-const leerStand = () => ({ fertig: false, markt: 'Aldi Süd', budget: 16000, kochtage: [1, 1, 1, 1, 1, 1, 1], personen: [], woche: null, obstOk: false, plan: null, angebot: [], brotbox: {}, anw: null, wochen: {}, obst: null, haken: {}, zu: {} });
+const leerStand = () => ({ fertig: false, markt: 'Aldi Süd', budget: 16000, kochtage: [1, 1, 1, 1, 1, 1, 1], personen: [], woche: null, obstOk: false, plan: null, angebot: [], brotbox: {}, anw: null, wochen: {}, obst: null, haken: {}, zu: {}, sync: null, marken: {} });
 let S = leerStand();
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(SPEICHER)) || {}); } catch (e) { /* unlesbarer Stand: neu anfangen */ }
 S.personen.forEach(L.uebernimm);
@@ -59,7 +59,8 @@ function ladeWoche(w) {
   merke();
   Object.assign(S, { woche: w, plan: x.plan, angebot: x.angebot, obst: x.obst, obstOk: x.obstOk, haken: x.haken, anw: x.anw });
 }
-const sichere = () => { try { merke(); localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) { melde('Speichern geht auf diesem Gerät nicht.'); } };
+const speichere = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) { melde('Speichern geht auf diesem Gerät nicht.'); } };
+const sichere = () => { merke(); Sync.stempel(S, Date.now()); speichere(); baldAbgleichen(); };
 
 let sicht = { name: 'laden' };
 let meldungUhr;
@@ -116,6 +117,7 @@ function planeWoche(danach, woche = (S.plan && S.woche) || anstehend(), neu = fa
     sichere(); return zeige(); }
   /* Jeder neue Wochenvorschlag fragt das Obst neu ab */
   if (neu || woche !== vorher) S.obstOk = false;
+  Sync.leereHaken(S, woche, Date.now());
   S.plan = e.plan; S.obst = obst; S.haken = {}; S.fertig = true;
   const gewaehlt = S.plan.tage.map(t => t[3]).filter(s => s.art === 'rezept').map(s => s.r);
   const weitere = REZEPTE.filter(r => !gewaehlt.includes(r.id) && L.passtMahlzeit(r, 'abend') && L.pruefe(r, S.personen, ZUTATEN).ok)
@@ -232,7 +234,7 @@ const SICHTEN = {
     const laeden = ['Aldi Nord', 'Aldi Süd', 'Lidl', 'Penny', 'Netto', 'Norma', 'Rewe', 'Edeka', 'Kaufland'], farben = ['blau', 'gelb', 'rosa', 'gruen', 'orange', 'lila', 'mint', 'blau', 'rosa'];
     seite({ titel: 'Wo kauft ihr ein?', unter: S.fertig ? 'Euer Laden' : 'Schritt 1 von 3', neben: 'Einen Laden antippen',
       inhalt: `<div class="raster drei">${laeden.map((n, i) => { const kann = MAERKTE.includes(n), an = n === S.markt; return zettel(farben[i], `<button class="auf laden" role="radio" aria-checked="${an}" data-a="markt" data-v="${n}" ${kann ? '' : 'disabled'}><span>${n}</span>${kann ? kreis(an) : '<span>bald</span>'}</button>`, { halt: an ? 'magnet' : 'tape', l: an ? 45 : 30, s: [-4, 0, 4, 3, -5, 4, -3, 5, -4][i], w: WINKEL[i % 7], sp: i % 2 }); }).join('')}</div>
-        <p class="frei" style="margin-top:12px">Zurzeit nur Aldi Nord und Süd. Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>`,
+        <p class="frei" style="margin-top:12px">Zurzeit nur Aldi Nord und Süd. Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>${S.fertig ? '' : '<button class="reihe" data-a="geraete">Ihr habt schon einen Code?</button>'}`,
       fuss: fussKnoepfe('Weiter', S.fertig ? 'zuFamilie' : 'zuBudget') });
   },
   einr2() {
@@ -470,12 +472,31 @@ const SICHTEN = {
       inhalt: aktionen('<button class="schild" data-a="drucken" data-v="liste">Liste drucken</button><button class="schild" data-a="drucken" data-v="plan">Plan drucken</button>') + inhalt + `<p class="frei">Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()} Gerechnet in ganzen Packungen.</p><button class="schild breit" data-a="obstAuf">Obst ändern</button>` });
   },
   familie() {
-    const zeilen = [['Discounter', S.markt, 'zuLaden'], ['Wochenbudget', `${euro(S.budget)} Euro`, 'zuBudget'], ['Kochtage', `${S.kochtage.filter(Boolean).length} Tage`, 'zuBudget'], ['Rezepte', `${REZEPTE.length} Gerichte`, 'rezepte'], ['Drucken', 'PDF', 'drucken']];
+    const zeilen = [['Discounter', S.markt, 'zuLaden'], ['Wochenbudget', `${euro(S.budget)} Euro`, 'zuBudget'], ['Kochtage', `${S.kochtage.filter(Boolean).length} Tage`, 'zuBudget'], ['Rezepte', `${REZEPTE.length} Gerichte`, 'rezepte'], ['Geräte verbinden', S.sync ? 'an' : 'aus', 'geraete'], ['Drucken', 'PDF', 'drucken']];
     const n = S.personen.length, W = ['Keiner', 'Einer', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht'];
     seite({ titel: `${W[n] || n} am Tisch`, unter: 'Was ihr mögt, kommt in den Plan', nav: 2,
       inhalt: personenRaster() + zettel('weiss', `<div style="padding:8px 0">${zeilen.map(([a, b, x]) => `<button class="reihe" data-a="${x}"><span class="n">${a}</span><span class="wert">${b}</span>${Z(R)}</button>`).join('')}<button class="reihe" data-a="neuePerson"><span class="n">Kind oder Gast dazu</span>${Z(PLUS)}</button></div>`, { halt: 'magnet', l: 292, sp: 1, stil: 'margin-top:14px' })
-        + '<p class="frei">Alle Angaben, auch zu Allergien, liegen nur auf diesem Gerät. Zum Ändern eine Person antippen.</p>'
+        + `<p class="frei">${S.sync ? 'Eure Angaben, auch zu Allergien, werden online mit euren Geräten abgeglichen.' : 'Alle Angaben, auch zu Allergien, liegen nur auf diesem Gerät.'} Zum Ändern eine Person antippen.</p>`
         + (n > 1 ? '' : '') + '<button class="reihe" data-a="loeschen">' + (sicht.sicher ? 'Wirklich alles löschen?' : 'Alle Angaben löschen') + '</button>' });
+  },
+  geraete() {
+    const hinweis = '<p class="frei">Dann werden Namen, Allergien und eure Pläne online gespeichert. Wer den Code kennt, kann sie lesen und ändern.</p>';
+    let inhalt;
+    if (S.sync) {
+      const code = S.sync.code;
+      inhalt = zettel('weiss', `<div class="rezept"><p>Euer Code</p><p class="code">${code.slice(0, 3)}<wbr>${code.slice(3).match(/.{4}/g).join('<wbr> ')}</p><p class="absatz">Link für das andere Gerät</p><p class="code">${esc(einladung())}</p></div>`, { halt: 'magnet' })
+        + '<button class="schild breit" data-a="teilen">Link teilen</button><button class="schild breit" data-a="abgleichen">Jetzt abgleichen</button>'
+        + `<p class="frei" id="abgleichstand">${abgleichText()}</p>`
+        + '<p class="frei">Namen, Allergien und Pläne liegen online. Gebt den Code nur in der Familie weiter.</p>'
+        + '<button class="reihe" data-a="trennen">Verbindung trennen</button>';
+    } else {
+      inhalt = hinweis
+        + zettel('gelb', `<form class="eingabe" data-f="code"><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Code oder Link" placeholder="Code oder Link" value="${esc(sicht.code || '')}"><button class="schild" type="submit">Verbinden</button></form>`, { halt: 'tape', l: 60 })
+        + '<p class="frei">Beim Verbinden mit einem Code ersetzt der Stand der Familie die Angaben auf diesem Gerät.</p>'
+        + (S.fertig && S.personen.length ? '<button class="schild breit" data-a="codeNeu">Neuen Code erzeugen</button><p class="frei">Für das erste Gerät der Familie.</p>' : '');
+    }
+    seite({ titel: 'Geräte<br>verbinden', unter: S.sync ? 'Verbunden' : 'Noch nicht verbunden', hochKopf: true, inhalt,
+      fuss: `<button data-a="geraeteZurueck">Zurück</button>` });
   },
   rezepte() {
     const liste = REZEPTE.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -515,7 +536,7 @@ function startTage() {
   return tage;
 }
 /* Jede Woche neu fragen: beim Start und beim Zurückkehren, wenn der Plan ausläuft. */
-const EINGABEN = ['start', 'brotbox', 'wann', 'gast', 'gaeste', 'gastAllergie', 'frage', 'name', 'laden', 'einr2', 'leute', 'zuwenig'];
+const EINGABEN = ['geraete', 'start', 'brotbox', 'wann', 'gast', 'gaeste', 'gastAllergie', 'frage', 'name', 'laden', 'einr2', 'leute', 'zuwenig'];
 function wochenfrage() {
   if (!S.fertig || !S.personen.length) return false;
   const starts = Object.keys(S.wochen);
@@ -529,6 +550,60 @@ function wochenfrage() {
   return true;
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sicht.name !== 'einkauf' && !EINGABEN.includes(sicht.name)) wochenfrage(); });
+
+/* ---------- Geräte-Abgleich ---------- */
+let abgleichLaeuft = false, abgleichUhr, zuletzt = 0, ohneNetz = false;
+const einladung = () => location.origin + location.pathname + '#code=' + S.sync.code;
+const abgleichText = () => ohneNetz ? 'Gerade keine Verbindung. Änderungen werden nachgereicht.'
+  : zuletzt ? `Zuletzt abgeglichen um ${new Date(zuletzt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : 'Noch nicht abgeglichen.';
+function baldAbgleichen() { clearTimeout(abgleichUhr); if (S.sync) abgleichUhr = setTimeout(gleicheAb, 700); }
+/* Nach fremden Änderungen: Laden neu setzen, speichern, anzeigen; Eingaben werden nicht unterbrochen */
+function uebernehmeStand() {
+  S.personen.forEach(L.uebernimm);
+  mitGaesten(S.anw);
+  setzeMarkt();
+  speichere();
+  if (sicht.name === 'start' && S.plan && !L.brauchtPlan(Object.keys(S.wochen), heuteIso())) return gehe('woche');
+  if (!EINGABEN.includes(sicht.name)) zeige();
+}
+async function gleicheAb() {
+  if (!S.sync) return;
+  if (abgleichLaeuft) return baldAbgleichen();
+  abgleichLaeuft = true;
+  try {
+    const geaendert = await Sync.abgleich(S, Sync.server(S.sync.code), Date.now(), heuteIso());
+    zuletzt = Date.now(); ohneNetz = false;
+    if (geaendert) uebernehmeStand(); else speichere();
+  } catch (e) { ohneNetz = true; }
+  abgleichLaeuft = false;
+  const feld = el.querySelector('#abgleichstand'); if (feld) feld.textContent = abgleichText();
+}
+setInterval(() => { if (document.visibilityState === 'visible') gleicheAb(); }, 8000);
+window.addEventListener('online', gleicheAb);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gleicheAb(); });
+async function verbinde(text) {
+  const code = Sync.lesbar(text);
+  if (!code) return melde('Das ist kein Code von Zettelini.');
+  melde('Verbinde ...');
+  try {
+    const kopie = JSON.parse(JSON.stringify(S));
+    if (!await Sync.beitreten(kopie, code, Sync.server(code), Date.now(), heuteIso())) return melde('Unter diesem Code liegt nichts. Bitte prüfen.');
+    S = kopie; zuletzt = Date.now(); ohneNetz = false;
+    uebernehmeStand();
+    gehe(S.plan ? 'woche' : 'leute');
+  } catch (e) { melde('Keine Verbindung. Bitte später noch einmal.'); }
+}
+/* Ein geöffneter Link trägt den Code hinter dem # ; er verschwindet gleich aus der Adresse */
+function ausLink() {
+  const code = location.hash.startsWith('#code=') && Sync.lesbar(location.hash);
+  if (!code) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (S.sync && S.sync.code === code) return false;
+  if (S.sync) { gehe('geraete'); melde('Dieses Gerät ist schon verbunden. Erst trennen.'); }
+  else gehe('geraete', { code });
+  return true;
+}
+window.addEventListener('hashchange', ausLink);
 
 function personenRaster() {
   return `<div class="raster">${S.personen.map((p, i) => {
@@ -706,7 +781,7 @@ function setzeObst(neu) {
   if (summe > S.budget && summe > gesamt()) return melde('Das passt nicht mehr ins Budget.');
   S.obst = neu; sichere(); zeige();
 }
-function neuerPlan(plan) { S.plan = plan; S.haken = {}; sichere(); }
+function neuerPlan(plan) { Sync.leereHaken(S, S.woche, Date.now()); S.plan = plan; S.haken = {}; sichere(); }
 
 const TUN = {
   nav: v => v === 'einkauf' && !S.obstOk ? gehe('obst') : gehe(v),
@@ -822,11 +897,26 @@ const TUN = {
   wer: v => { const [d, m] = v.split('|').map(Number); gehe('wer', { d, m, von: 'woche' }); },
   lese: id => gehe('rezept', { id, von: 'rezepte' }),
   rezepte: () => gehe('rezepte'),
+  geraete: () => gehe('geraete'),
+  geraeteZurueck: () => gehe(S.fertig ? 'familie' : 'laden'),
+  codeNeu: () => {
+    S.sync = { code: Sync.neuerCode(), z: {} };
+    Sync.markiereVorhandene(S, Date.now());
+    sichere(); zeige(); gleicheAb();
+  },
+  abgleichen: () => gleicheAb(),
+  teilen: () => {
+    const url = einladung();
+    if (navigator.share) return navigator.share({ title: 'Zettelini', url }).catch(() => {});
+    if (navigator.clipboard) return navigator.clipboard.writeText(url).then(() => melde('Link kopiert.'), () => melde('Bitte den Link abschreiben oder markieren.'));
+    melde('Bitte den Link abschreiben oder markieren.');
+  },
+  trennen: () => { S.sync = null; speichere(); zeige(); },
   obstAuf: () => gehe('obst'),
   obst: id => { const neu = Object.assign({}, S.obst); if (neu[id]) delete neu[id]; else neu[id] = Math.max(2, leute().length * 2); setzeObst(neu); },
   obstMenge: v => { const [id, d] = v.split('|'), neu = Object.assign({}, S.obst); neu[id] = (neu[id] || 0) + Number(d); if (neu[id] <= 0) delete neu[id]; setzeObst(neu); },
   gang: v => { if (buehne() === 'pc') pcAuf[v] = !pcAuf[v]; else { S.zu[v] = !S.zu[v]; sichere(); } zeige(); },
-  haken: v => { if (S.haken[v]) delete S.haken[v]; else S.haken[v] = 1; sichere(); zeige(); },
+  haken: v => { Sync.setzeHaken(S, S.woche, v, !S.haken[v], Date.now()); if (S.haken[v]) delete S.haken[v]; else S.haken[v] = 1; sichere(); zeige(); },
   drucken: v => drucke(v),
   loeschen: () => {
     if (!sicht.sicher) { sicht.sicher = true; return zeige(); }
@@ -844,6 +934,7 @@ el.addEventListener('submit', ev => {
   ev.preventDefault();
   const f = ev.target, wert = f.querySelector('input').value.trim().replace(/\|/g, ' ');
   if (!wert) return;
+  if (f.dataset.f === 'code') return verbinde(wert);
   if (f.dataset.f === 'name') return gehe('frage', { p: neuePerson(wert), n: 0 });
   const liste = sicht.p[f.dataset.liste];
   if (!liste.includes(wert)) liste.push(wert);
@@ -876,6 +967,8 @@ function start() {
 }
 document.fonts.ready.then(() => { if (sicht.name !== 'name') zeige(); });
 start();
+ausLink();
+gleicheAb();
 /* Offline: braucht https oder localhost */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

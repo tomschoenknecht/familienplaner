@@ -263,3 +263,5 @@ html.rollt .meldung{position:fixed;left:50%;right:auto;width:346px;margin-left:-
 /* Patrick Hand gibt es nur in einem Schnitt: nichts künstlich fetten */
 b,strong,h1,h2,h3{font-weight:400}
 div.anwesend:not(.zettel){margin-bottom:6px}
+/* Geräte verbinden */
+.code{overflow-wrap:anywhere;user-select:all}

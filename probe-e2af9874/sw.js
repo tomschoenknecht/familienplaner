@@ -3,7 +3,7 @@ const SPEICHER = 'zettelini';
 /* Die Tellerbilder stehen in daten/bilder.js */
 self.window = self;
 importScripts('daten/bilder.js');
-const DATEIEN = ['./', 'index.html', 'stil.css', 'logik.js', 'app.js', 'manifest.webmanifest', 'daten/zutaten.js', 'daten/preise-aldi-nord.js', 'daten/rezepte.js', 'daten/bilder.js',
+const DATEIEN = ['./', 'index.html', 'stil.css', 'logik.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'daten/zutaten.js', 'daten/preise-aldi-nord.js', 'daten/rezepte.js', 'daten/bilder.js',
   'schriften/patrickhand-latin.woff2', 'bilder/papier.png', 'bilder/symbol-192.png', 'bilder/symbol-512.png',
   ...['tuer', 'tuer-interview', 'tuer-pc', 'tuer-quer', 'tuer-tablet'].map(n => `bilder/${n}.jpg`),
   ...['fischstaebchen', 'gemuesereis', 'haehnchen', 'kartoffelgratin', 'linsensuppe', 'pfannkuchen', 'pizza', 'spaghetti'].map(n => `bilder/teller-${n}.webp`),
