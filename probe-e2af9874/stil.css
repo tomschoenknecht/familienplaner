@@ -181,6 +181,22 @@ html.rollt .meldung{position:fixed;left:50%;right:auto;width:346px;margin-left:-
 #druck{display:none}
 @page quer{size:297mm 210mm;margin:0}
 @page hoch{size:210mm 297mm;margin:0}
+/* Wochenplan: steht außerhalb von @media print, weil die Namen vor dem Druck am Bildschirm ausgemessen werden */
+#druck.misst{display:block;position:absolute;left:-3000px;top:0;visibility:hidden}
+#druck .wochenblatt{position:relative;width:297mm;height:209.5mm;padding:0;overflow:hidden;font:400 24px/26px 'Patrick Hand',cursive;color:#2b2118;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wochenblatt>p{position:absolute;white-space:nowrap}
+.wochenblatt .drucktuer{position:absolute;left:0;top:0;width:100%;height:100%}
+#druck .wochenblatt h1{position:absolute;left:28px;top:20px;font:400 42px/50px 'Patrick Hand',cursive}
+.druckzettel{position:absolute;width:134px;height:149px}
+.druckzettel>img{position:absolute;left:-10px;top:-10px;width:154px;height:169px}
+.druckzettel>.klebestreifen{top:-9px;width:52px;height:19px}
+.druckname{position:absolute;left:11px;right:6px;top:15px;height:92px;hyphens:manual;overflow-wrap:break-word}
+.druckname span{display:block}
+.druckleute{position:absolute;left:3px;right:3px;bottom:5px;height:32px;display:flex;align-items:center;justify-content:center;gap:1px}
+.druckleute svg{flex:0 1 31px;min-width:0;height:auto}
+.druckleute text{font:400 19px 'Patrick Hand',cursive;fill:#2b2118}
+.druckleute.einzeln text{font-size:24px}
+.druckleute path{fill:none;stroke:#2b2118;stroke-width:2;stroke-linecap:round}
 @media print{
   html,body,html.rollt body{overflow:visible;background:#fff;zoom:1!important}
   html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -191,11 +207,6 @@ html.rollt .meldung{position:fixed;left:50%;right:auto;width:346px;margin-left:-
   .blatt{position:relative;padding:12mm;background:#fff}
   .quer{page:quer;width:297mm;height:209mm;overflow:hidden;break-after:page}
   .hoch{page:hoch;width:210mm}
-  .plan{display:grid;grid-template-columns:23mm repeat(7,minmax(0,1fr));grid-template-rows:11mm repeat(4,36mm);gap:2mm;margin-top:4mm}
-  #druck .tag{display:block;height:auto;border-bottom:2.2mm solid var(--f);padding-left:2mm}
-  #druck .mahl{position:static;padding-top:2mm}
-  .feld{border:.25mm solid #8a8178;border-radius:.8mm;padding:2mm 1mm 0 2mm;position:relative;hyphens:manual;overflow:hidden;overflow-wrap:anywhere}
-  .feld i{font-style:normal;position:absolute;left:2mm;right:1mm;bottom:1.5mm;line-height:4.4mm;background:#fff}
   .spalten{columns:2;column-gap:12mm;margin-top:4mm}
   .gang{margin-bottom:5mm}
   .kopf{display:flex;justify-content:space-between;border-bottom:1.4mm solid var(--f);height:8mm;margin-bottom:.8mm;break-after:avoid}

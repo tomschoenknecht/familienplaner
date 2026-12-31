@@ -750,27 +750,50 @@ function passeNamen() {
   });
 }
 
+/* Druck des Wochenplans: sieht aus wie die Wochenansicht am PC, ohne Knöpfe und Preise. Maße in px, das Blatt ist 1122 x 793 px.
+   Tür, Zettel und Klebestreifen sind <img> (aus werkzeug/druckbilder.py), damit sie auch ohne „Hintergrundgrafiken“ drucken. */
+const DRUCKBILDER = ['tuer.jpg', 'klebestreifen.webp', ...FA.map(f => `zettel-${f}.webp`)].map(n => 'bilder/druck-' + n);
+function wochenblatt() {
+  const x0 = 121, y0 = 146, b = 134, h = 149, gx = 5, gy = 6, alle = leute(), lang = alle.length > 5 ? 1 : 2;
+  const t = (x, y, text) => `<p style="left:${x}px;top:${y}px">${text}</p>`;
+  const punkt = (p, da) => `<svg viewBox="0 0 30 30">${da ? '<circle cx="15.6" cy="16" r="14" fill="#4a3a1c" fill-opacity=".28"/><circle cx="15" cy="15" r="14" fill="#fffaf0"/>' : ''}<text x="15" y="21.500" text-anchor="middle">${esc(p.name.slice(0, lang))}</text>${da ? '' : '<path d="M3 21C11 16 19 14 27 9"/>'}</svg>`;
+  let inhalt = MAHL.map((n, m) => t(28, y0 + m * (h + gy) + 14, n)).join('');
+  S.plan.tage.forEach((tag, d) => {
+    const x = x0 + d * (b + gx);
+    inhalt += t(x + 11, 107, `${tagName(d).slice(0, 2)} ${kurzdatum(d)}`);
+    tag.forEach((s, m) => {
+      const r = s.art === 'rezept' ? rezept(s.r) : null;
+      if (!r && s.art !== 'rest' || !s.leute.length) return;
+      inhalt += `<div class="druckzettel" style="left:${x}px;top:${y0 + m * (h + gy)}px;transform:rotate(${[-.8, .7, -.5, .9][(d * 3 + m) % 4]}deg)"><img class="${(d + m) % 2 ? 'gespiegelt' : ''}" src="bilder/druck-zettel-${FA[d]}.webp" alt=""><img class="klebestreifen" style="left:${[40, 24, 56, 34][(d + m) % 4]}px;transform:rotate(${[-4, 3, -3, 5][(d * 2 + m) % 4]}deg)" src="bilder/druck-klebestreifen.webp" alt="">
+        <div class="druckname"><span data-kurz="${r ? esc(kurzname(r)) : ''}">${r ? esc(trennen(r.name)) : RESTE}</span></div><div class="druckleute${lang === 1 ? ' einzeln' : ''}">${alle.map(p => punkt(p, s.leute.includes(p.id))).join('')}</div></div>`;
+    });
+  });
+  const von = datum(0).getMonth() === datum(6).getMonth() ? `${datum(0).getDate()}.` : langdatum(0);
+  return `<article class="blatt quer wochenblatt"><img class="drucktuer" src="bilder/druck-tuer.jpg" alt=""><h1>${von} bis ${langdatum(6)}</h1>${inhalt}</article>`;
+}
+/* Lange Gerichtnamen auf dem Ausdruck: erst kleinere Schrift, dann Kurzname. Dafür liegt das Blatt kurz unsichtbar im Dokument. */
+function passeDruckNamen(ziel) {
+  ziel.classList.add('misst');
+  ziel.querySelectorAll('.druckname').forEach(v => {
+    const s = v.firstElementChild, zuGross = () => s.offsetHeight > v.clientHeight || s.scrollWidth > v.clientWidth;
+    const kleiner = () => { for (let px = 24; px >= 19 && zuGross(); px--) { s.style.fontSize = px + 'px'; s.style.lineHeight = px + 1 + 'px'; } };
+    kleiner();
+    if (zuGross() && s.dataset.kurz) { s.textContent = s.dataset.kurz; s.style.cssText = ''; kleiner(); }
+  });
+  ziel.classList.remove('misst');
+}
+
 /* art: 'plan', 'liste' oder leer für beides */
 function fuelleDruck(art) {
   const k = L.kosten(umfeld(), S.plan, S.obst), summe = k.summe, gaenge = einkaufsliste();
-  const feld = (t, d, m) => {
-    const s = t[m];
-    if (s.nichts) return '<div class="feld">nichts passt</div>';
-    if (s.art === 'leer' || !s.leute.length) return '<div class="feld"></div>';
-    const r = s.art === 'rezept' ? rezept(s.r) : null, c = k.anteile[d * 4 + m];
-    const ohne = S.personen.filter(p => !s.leute.includes(p.id)).map(p => p.name);
-    const fuss = [c ? eur(c) : '', (x => x.length ? 'mit ' + x.join(', ') : '')(leute().slice(S.personen.length).filter(p => s.leute.includes(p.id)).map(p => p.name)), ohne.length ? 'ohne ' + ohne.join(', ') : ''].filter(Boolean).join(', ');
-    return `<div class="feld">${r ? esc(trennen(r.name)) : RESTE}<i>${esc(fuss)}</i></div>`;
-  };
   const ziel = document.getElementById('druck');
   ziel.innerHTML = `
-    <article class="blatt quer"><h1>Woche vom ${langdatum(0)} bis ${langdatum(6)}</h1><p>${eur(summe)} von ${euro(S.budget)} Euro für alle Mahlzeiten und Obst, Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>
-    <div class="plan"><span></span>${[0, 1, 2, 3, 4, 5, 6].map(d => `<p class="tag" style="--f:${F[FA[d]]}">${tagName(d)} ${kurzdatum(d)}</p>`).join('')}
-    ${MAHL.map((n, m) => `<p class="mahl">${n}</p>` + S.plan.tage.map((t, d) => feld(t, d, m)).join('')).join('')}</div></article>
+    ${wochenblatt()}
     <article class="blatt hoch"><h1>Einkaufszettel</h1><p>${langdatum(0)} bis ${langdatum(6)}, ${S.markt}, etwa ${eur(summe)} von ${euro(S.budget)} Euro, Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>
     <div class="spalten ${gaenge.reduce((a, g) => a + g.waren.length, 0) > 55 ? 'dicht' : ''}">${gaenge.map(g => `<section class="gang" style="--f:${g.id === 'vorrat' ? '#8a8178' : F[g.farbe]}"><p class="kopf"><span>${g.name}</span><span>${g.summe === null ? '' : eur(g.summe)}</span></p>${g.waren.map(w => `<p class="ware"><b></b><span>${esc(w.text)}</span><span>${w.preis === null ? '' : eur(w.preis)}</span></p>`).join('')}</section>`).join('')}
     <section class="gang" style="--f:#8a8178"><p class="kopf"><span>Außerdem</span></p>${'<p class="ware"><b></b><span class="leer"></span></p>'.repeat(4)}</section></div></article>`;
   if (art) ziel.querySelector(art === 'plan' ? '.blatt.hoch' : '.blatt.quer').remove();
+  if (art !== 'liste') passeDruckNamen(ziel);
 }
 let druckArt;
 function drucke(art) {
@@ -778,7 +801,8 @@ function drucke(art) {
   if (!S.obstOk) return gehe('obst');
   druckArt = art;
   fuelleDruck(art);
-  document.fonts.ready.then(() => window.print());
+  const bilder = [...document.querySelectorAll('#druck img')].map(i => i.decode().catch(() => {}));
+  Promise.all([document.fonts.ready, ...bilder]).then(() => window.print());
 }
 window.addEventListener('beforeprint', () => { if (S.plan) fuelleDruck(druckArt); });
 window.addEventListener('afterprint', () => { druckArt = undefined; });
@@ -1021,6 +1045,9 @@ function start() {
   gehe(S.personen.length ? 'leute' : 'laden');
 }
 document.fonts.ready.then(() => { if (sicht.name !== 'name') zeige(); });
+/* Druckbilder vorab holen, damit auch Strg+P sofort vollständig druckt */
+const druckVorrat = [];
+window.addEventListener('load', () => DRUCKBILDER.forEach(u => { const i = new Image(); i.src = u; druckVorrat.push(i); }));
 start();
 ausLink();
 gleicheAb();
