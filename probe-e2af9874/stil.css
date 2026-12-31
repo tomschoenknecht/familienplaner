@@ -1,0 +1,265 @@
+/* Aus den Entwürfen 4, 5, 7, 8, 12, 13 übernommen. Licht oben links; Schatten im Ton der Tür (#4a3a1c). */
+@font-face{font-family:'Patrick Hand';font-weight:400;src:url(schriften/patrickhand-latin.woff2) format('woff2')}
+:root{--text:#2b2118;--hell:#fff8ea;--akzent:#b8380c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow:hidden;background:#8f9a8c}
+body{font:400 22px/26px 'Patrick Hand',cursive;color:var(--text)}
+button,input{font:inherit;color:inherit;border:0;background:none;text-align:left}
+button{cursor:pointer}
+button:disabled{cursor:default}
+a{color:inherit}
+/* Die Tür: oben und unten fest, die Mitte streckt sich mit der Bildschirmhöhe */
+.schirm{position:relative;width:390px;margin:0 auto;overflow:hidden}
+.schirm::before{content:"";position:absolute;inset:0;border-style:solid;border-color:transparent;border-width:220px 0 120px;
+  border-image:url(bilder/tuer.jpg) 440 0 240 0 fill / 220px 0 120px 0 stretch}
+.schirm.hoch-kopf::before{border-top-width:240px;border-image:url(bilder/tuer-interview.jpg) 480 0 240 0 fill / 240px 0 120px 0 stretch}
+.ebene{position:absolute;inset:0}
+h1{position:absolute;left:22px;top:40px;font:400 42px/46px 'Patrick Hand',cursive;white-space:nowrap}
+h1.lang-titel{font-size:22px;line-height:26px;white-space:normal;width:350px;top:58px}
+.unter{position:absolute;left:22px;top:88px;white-space:nowrap}
+.lang-titel~.unter{top:90px}
+.hoch-kopf h1{top:35px;line-height:45px}.hoch-kopf .unter{top:129px}
+.neben{position:absolute;left:170px;top:156px;white-space:nowrap}
+.kopfknopf{position:absolute;left:166px;top:145px;height:48px;width:214px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hoch-kopf .kopfknopf{top:186px;left:186px;width:190px}
+/* Bereich zwischen Griff und unterer Leiste; nur er rollt */
+.inhalt{position:absolute;left:0;right:0;top:194px;bottom:104px;overflow-x:hidden;overflow-y:auto;padding:12px 14px 22px;scrollbar-width:none}
+.hoch-kopf .inhalt{top:236px}
+.ohne-nav .inhalt{bottom:78px}
+/* Zettel */
+.zettel{position:relative;transform:rotate(var(--w,0deg));margin-bottom:13px;
+  filter:drop-shadow(.5px 1px .6px rgba(74,58,28,.42)) drop-shadow(2px 4px 3px rgba(74,58,28,.26)) drop-shadow(5px 11px 10px rgba(74,58,28,.20))}
+.papier{position:absolute;inset:0;isolation:isolate;-webkit-mask:url(bilder/papier.png) 0 0/100% 100%;mask:url(bilder/papier.png) 0 0/100% 100%;background:var(--f)}
+.papier::before{content:"";position:absolute;inset:0;background:url(bilder/papier.png) 0 0/100% 100%;mix-blend-mode:multiply}
+.papier::after{content:"";position:absolute;inset:0;background:linear-gradient(168deg,rgba(255,255,255,.26),rgba(255,255,255,0) 40%,rgba(74,40,0,0) 78%,rgba(74,40,0,.10) 94%,rgba(255,255,255,.16))}
+.papier.weiss::before{opacity:.5}
+.gespiegelt{transform:scaleX(-1)}
+.streifen{position:absolute;z-index:4;width:52px;height:19px;top:-9px;left:var(--l,30px);transform:rotate(var(--s,-3deg));pointer-events:none;
+  clip-path:polygon(0 8%,3% 22%,0 38%,3% 55%,0 72%,2% 100%,98% 96%,100% 78%,97% 60%,100% 42%,97% 25%,100% 0);
+  background:linear-gradient(100deg,rgba(255,255,255,.62),rgba(255,253,244,.40) 30%,rgba(255,255,255,.56) 62%,rgba(246,240,222,.46));
+  backdrop-filter:blur(.6px) brightness(1.06)}
+.magnet{position:absolute;z-index:4;top:-11px;left:var(--l,18px);width:27px;height:27px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse 30% 20% at 35% 25%,rgba(255,255,255,.95),rgba(255,255,255,0)),radial-gradient(circle at 42% 38%,#d4501f 0,var(--akzent) 52%,#8d2705 86%,#6a1c02 100%);
+  box-shadow:.5px 1px 1px rgba(74,58,28,.5),3px 5px 5px rgba(74,58,28,.36)}
+.foto{filter:drop-shadow(.5px 1px .7px rgba(60,40,10,.45)) drop-shadow(3px 5px 4px rgba(60,40,10,.30))}
+.pfeil{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.auf{position:relative;z-index:3;display:block;width:100%;height:100%;padding:14px 10px 10px 13px;line-height:27px;overflow:hidden}
+.auf span{display:block}
+/* Emailleschild */
+.schild{position:relative;z-index:3;text-align:center;color:var(--hell);border-radius:10px;
+  background:linear-gradient(176deg,rgba(255,255,255,.34) 0,rgba(255,255,255,.06) 26%,transparent 44%),linear-gradient(#c5430f,#ab3209);
+  box-shadow:inset 1px 1px 1px rgba(255,235,215,.55),inset -1px -2px 2px rgba(80,18,0,.5),.5px 1px 1px rgba(74,58,28,.5),2px 4px 4px rgba(74,58,28,.32),5px 10px 12px rgba(74,58,28,.2)}
+.schild:disabled{filter:grayscale(.7) opacity(.7)}
+.breit{display:block;width:100%;height:46px;margin-bottom:12px}
+.reihe{position:relative;z-index:2;display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;gap:6px}
+.reihe .n{flex:1;min-width:0}
+.reihe>.pfeil:last-child{margin-left:auto}
+.reihe .wert{white-space:nowrap}
+.kasten{width:30px;flex:none}
+.strich{text-decoration:line-through;text-decoration-thickness:2px}
+.gericht{position:relative;z-index:2;display:flex;align-items:center;width:100%;min-height:58px;padding:3px 10px 3px 13px;line-height:24px}
+.gericht .foto{margin-right:9px;width:54px;height:54px;flex:none}
+.gericht b{font-weight:inherit;display:inline-block;min-width:58px;margin-right:6px}
+.gericht .kasten{width:36px}
+.rezept{position:relative;z-index:2;padding:22px 18px 20px;line-height:27px}
+.rezept .gross{float:right;width:150px;height:150px;margin:-20px -20px 6px 8px}
+.zutat{line-height:30px}
+.schritt{display:flex;margin-top:10px}.schritt i{font-style:normal;flex:none;width:30px}
+.rezept .absatz{margin-top:12px;overflow-wrap:anywhere}
+.rezept .ersatz{margin-top:10px;color:var(--akzent)}
+nav{position:absolute;left:0;right:0;bottom:0;height:80px;padding:12px 14px 0;display:flex;gap:8px}
+nav button{position:relative;flex:1;height:46px;text-align:center}
+.fuss{position:absolute;left:14px;right:14px;bottom:18px;height:50px;display:flex;gap:8px}
+.fuss button{flex:1;text-align:center}.fuss .schild{flex:2}
+.frei{padding:4px 8px 10px;position:relative}
+.meldung{position:absolute;left:22px;right:22px;bottom:96px;z-index:20}
+.meldung p{position:relative;z-index:2;padding:14px 16px}
+/* Raster der Einrichtung und Familie */
+.raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 8px}
+.raster.drei{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px}
+.raster .zettel{margin:0;min-height:51px}
+.raster.drei .zettel{height:132px}
+.laden{display:flex;flex-direction:column;align-items:flex-start;padding:20px 4px 0 11px;white-space:nowrap}
+.laden .pfeil{margin-top:16px}
+.laden:disabled{color:#6d6258}
+.laden:disabled span+span{margin-top:18px}
+.karte{position:relative;z-index:3;width:100%;min-height:51px;display:flex;align-items:center;gap:8px;padding:2px 8px 2px 11px;overflow-wrap:anywhere}
+.zeile{position:relative;z-index:4;display:flex;min-height:44px;padding-left:14px}
+.wahlfeld{display:flex;align-items:center;gap:8px;min-height:44px;white-space:nowrap}
+.eingabe{position:relative;z-index:3;display:flex;gap:8px;align-items:center;padding:8px 14px;min-height:56px}
+.eingabe input{flex:1;min-width:0;height:40px;border-bottom:2px solid var(--text);outline:none}
+.eingabe .schild{height:44px;padding:0 14px}
+.knopf{width:54px;height:50px;display:grid;place-items:center}
+.betrag{display:flex;align-items:center;gap:10px;position:relative;z-index:3;padding:28px 18px 8px}
+.betrag strong{flex:1;font:400 42px/46px 'Patrick Hand',cursive}
+.regler{position:relative;z-index:3;display:block;width:326px;margin:6px 18px 0;height:44px;appearance:none;background:none}
+.regler::-webkit-slider-runnable-track{height:3px;background:var(--text);border-radius:2px}
+.regler::-webkit-slider-thumb{appearance:none;width:28px;height:28px;margin-top:-13px;border-radius:50%;
+  background:radial-gradient(circle at 42% 38%,#d4501f 0,var(--akzent) 52%,#8d2705 86%,#6a1c02 100%);box-shadow:.5px 1px 1px rgba(74,58,28,.5),3px 5px 5px rgba(74,58,28,.36)}
+.regler::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--akzent)}
+.regler::-moz-range-track{height:3px;background:var(--text)}
+.tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.tage .zettel{margin:0;height:82px}
+.tag{position:relative;z-index:4;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+/* Obst */
+.raster .sortenzettel{height:124px}
+.sorte{position:absolute;z-index:4;left:0;top:0;width:100%;height:76px;padding:14px 0 0 13px;white-space:nowrap}
+.sorte .pfeil{position:absolute;right:13px;top:13px}
+.sorte span{display:block;margin-top:4px}
+.menge{position:absolute;z-index:4;left:2px;right:2px;bottom:4px;height:44px;display:flex;align-items:center;justify-content:space-between;white-space:nowrap}
+.menge button{width:44px;height:44px;display:grid;place-items:center}
+/* Wochenplan */
+.klein{font-size:20px;line-height:24px}
+.streifenplan{margin:0 -14px;overflow-x:auto;overflow-y:hidden;display:flex;gap:6px;padding:0 13px 16px;scrollbar-width:none;align-items:flex-start}
+.spalte{flex:none;width:165px}
+.tagname{padding-left:9px;height:30px;white-space:nowrap}
+.spalte .zettel{min-height:121px;margin-bottom:6px}
+.karteninhalt{position:relative;z-index:4;display:flex;flex-direction:column;min-height:121px;padding-top:9px}
+.mahl{padding-left:11px;white-space:nowrap}
+.mahl b{font-weight:inherit;margin-left:7px}
+.was{display:block;position:relative;z-index:4;width:100%;padding:1px 6px 0 11px;hyphens:manual;overflow-wrap:anywhere;flex:1 0 auto}
+.tauschen{position:absolute;z-index:5;right:0;top:0;width:44px;height:36px;display:grid;place-items:center;padding:0 0 4px 12px}
+.leute{position:relative;z-index:4;margin:0 2px;height:40px;flex:none;display:flex}
+.leute button{flex:1;min-width:0;height:40px;display:grid;place-items:center;padding-top:4px}
+.leute span{position:relative;display:grid;place-items:center;width:100%;max-width:33px;height:28px;border-radius:14px;overflow:hidden}
+.leute .da{background:rgba(255,250,240,.82);box-shadow:.5px 1px 1px rgba(74,58,28,.35)}
+.leute svg{position:absolute;inset:0;width:100%;height:100%}
+.eng{font-size:19px;line-height:21px}
+.wochenraster{display:grid;grid-template-columns:34px 92px 76px 72px minmax(0,1fr);align-items:center}
+.kopfzeile{margin:-4px 0 6px}
+.wochenraster>span{padding-left:2px}
+.zettel.wochenraster{min-height:58px;margin-bottom:6px}
+.zelle{position:relative;z-index:4;align-self:stretch;padding-top:4px;padding-bottom:4px;display:flex;align-items:center;padding-left:2px;min-width:0;overflow:hidden;hyphens:manual;overflow-wrap:anywhere}
+span.zelle{padding-left:9px}
+.zelle>span{padding-right:3px}
+
+/* Bühnen: Handy quer (Entwurf 9), Tablet (Entwurf 10), PC (Entwurf 11). Die Tür streckt sich wie am Handy nur unterhalb des Griffs. */
+.schirm.buehne::before{border-width:170px 0 100px;border-image:url(bilder/tuer-tablet.jpg) 340 0 200 0 fill / 170px 0 100px 0 stretch}
+.schirm.buehne.pc::before{border-image-source:url(bilder/tuer-pc.jpg)}
+.schirm.buehne.quer::before{border-width:80px 0 40px;border-image:url(bilder/tuer-quer.jpg) 160 0 80 0 fill / 80px 0 40px 0 stretch}
+.buehne .ebene{inset:auto;top:0;left:50%;width:1024px;height:768px;margin-left:-512px;font-size:20px;line-height:24px}
+.buehne.pc .ebene{width:1440px;height:900px;margin-left:-720px;font-size:22px;line-height:26px}
+.buehne.quer .ebene{width:844px;height:390px;margin-left:-422px;font-size:18px;line-height:21px}
+.buehne h1{left:20px;top:16px}
+.buehne.quer h1{left:42px;top:9px;font-size:29px;line-height:34px}
+.t{position:absolute;white-space:nowrap}
+.unterzeile{left:22px;top:66px}
+.quer .unterzeile{left:262px;top:17px}
+nav.oben{inset:auto;right:16px;top:24px;height:46px;width:330px;padding:0}
+.pc nav.oben{top:26px}
+.quer nav.oben{top:1px}
+.schild.neu{position:absolute;top:127px;width:230px;height:46px}
+.buehne .zettel{position:absolute;margin:0}
+.voll{position:absolute;z-index:4;hyphens:manual;overflow-wrap:break-word}
+.voll>span{display:block;width:100%}
+.quer .voll{left:8px;right:1px;top:0;height:100%;display:flex;align-items:center}
+.buehne .name{left:11px;right:5px;top:33px;line-height:23px}
+.buehne.pc .name{top:39px;line-height:26px}
+.buehne .mahl{position:absolute;z-index:4;left:11px;top:9px;padding:0}
+.buehne.pc .mahl{top:11px}
+.buehne .tauschen{height:44px}
+.buehne .leute{position:absolute;left:2px;right:2px;bottom:0;height:44px;margin:0;padding:0;display:flex}
+.buehne .leute i{flex:1;min-width:0;height:44px;display:grid;place-items:center;padding-top:12px;font-style:normal}
+.buehne .leute button{height:44px;padding-top:10px}
+.buehne .leute span{max-width:28px}
+.buehne.pc .leute span{max-width:30px;height:30px;border-radius:15px}
+button.frei-feld{width:44px;height:44px;display:grid;place-items:center}
+button.nichts{min-height:44px;width:90px}
+.kauf{position:absolute;left:1080px;top:170px;width:356px;bottom:0;padding:16px 12px 20px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+.kauf .zettel{position:relative;width:332px;margin-bottom:10px}
+.kauf .reihe{padding:0 14px}
+.buehne .meldung{left:50%;right:auto;width:346px;margin-left:-173px;bottom:20px}
+
+/* Niedrige Fenster: die ganze Seite rollt. Feste Listen laufen über der Leiste weich aus. */
+html.rollt,html.rollt body{overflow-y:auto}
+html.rollt .meldung{position:fixed;left:50%;right:auto;width:346px;margin-left:-173px;bottom:24px}
+.mehr-unten{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+.mehr-oben{-webkit-mask-image:linear-gradient(transparent,#000 24px);mask-image:linear-gradient(transparent,#000 24px)}
+.mehr-oben.mehr-unten{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 44px),transparent)}
+
+/* Druck: Wochenplan A4 quer, Einkaufszettel A4 hoch (Entwurf 12) */
+#druck{display:none}
+@page quer{size:297mm 210mm;margin:0}
+@page hoch{size:210mm 297mm;margin:0}
+@media print{
+  html,body,html.rollt body{overflow:visible;background:#fff;zoom:1!important}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font:400 13.2pt/6mm 'Patrick Hand',cursive;color:#1d1712}
+  .schirm{display:none}
+  #druck{display:block}
+  #druck h1{position:static;font:400 27pt/12mm 'Patrick Hand',cursive}
+  .blatt{position:relative;padding:12mm;background:#fff}
+  .quer{page:quer;width:297mm;height:209mm;overflow:hidden;break-after:page}
+  .hoch{page:hoch;width:210mm}
+  .plan{display:grid;grid-template-columns:23mm repeat(7,minmax(0,1fr));grid-template-rows:11mm repeat(4,36mm);gap:2mm;margin-top:4mm}
+  #druck .tag{display:block;height:auto;border-bottom:2.2mm solid var(--f);padding-left:2mm}
+  #druck .mahl{position:static;padding-top:2mm}
+  .feld{border:.25mm solid #8a8178;border-radius:.8mm;padding:2mm 1mm 0 2mm;position:relative;hyphens:manual;overflow:hidden;overflow-wrap:anywhere}
+  .feld i{font-style:normal;position:absolute;left:2mm;right:1mm;bottom:1.5mm;line-height:4.4mm;background:#fff}
+  .spalten{columns:2;column-gap:12mm;margin-top:4mm}
+  .gang{margin-bottom:5mm}
+  .kopf{display:flex;justify-content:space-between;border-bottom:1.4mm solid var(--f);height:8mm;margin-bottom:.8mm;break-after:avoid}
+  .ware{display:flex;align-items:center;min-height:7.3mm;break-inside:avoid}
+  .ware b{width:4.6mm;height:4.6mm;border:.35mm solid #1d1712;border-radius:.6mm;margin-right:3mm;flex:none}
+  .ware span:last-child{margin-left:auto;padding-left:2mm}
+  .leer{border-bottom:.2mm solid #8a8178;flex:1;height:6mm}
+  /* Lange Zettel: drei Spalten, engere Zeilen, damit sie auf ein Blatt passen */
+  .spalten.dicht{columns:3;column-gap:7mm;line-height:5mm}
+  .dicht .ware{min-height:6mm;padding:.4mm 0}
+  .dicht .ware b{margin-right:2mm}
+  .dicht .gang{margin-bottom:3mm}
+}
+
+/* Brotbox und Anwesenheit vor dem Wochenvorschlag (Entwurf 14) */
+.wahl{position:relative;z-index:4;display:flex;align-items:center;min-height:52px;padding:0 6px 0 14px;white-space:nowrap}
+.wahl .n{flex:1}
+.wahl .wahlfeld{width:74px}
+.wochentage{position:relative;z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 8px 10px}
+.wochentage button{height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.personen{display:flex;gap:6px;margin-bottom:12px}
+.personen .zettel{flex:1;min-width:0;margin:0}
+.personen button{position:relative;z-index:3;display:block;width:100%;height:62px;padding:8px 0 0 9px;white-space:nowrap}
+.personen span{display:block}
+.personen.fuenf button{padding-left:5px}
+.anwesend{display:grid;grid-template-columns:76px repeat(3,minmax(0,1fr));align-items:center}
+.anwesend>span{text-align:center}
+.zettel.anwesend{height:45px;margin-bottom:5px}
+.anwesend button{position:relative;z-index:4;height:45px;display:grid;place-items:center}
+.anwesend .ganz{justify-items:start;padding-left:13px}
+/* Ab fünf Personen rollt die Zettelreihe seitlich; Platz für Magnet und Schatten */
+.personen{overflow-x:auto;overflow-y:hidden;margin:-12px -14px 0;padding:12px 14px 14px;scrollbar-width:none}
+.personen .zettel{flex:1 0 auto;min-width:76px}
+.personen button{padding-right:6px}
+/* Wochenabfrage mit Datum */
+.wochentage button{height:82px;gap:1px;line-height:24px;text-align:center}
+.anwesend{grid-template-columns:96px repeat(3,minmax(0,1fr))}
+.anwesend .ganz{padding-left:10px;white-space:nowrap}
+/* Mehrere Gäste (Entwurf 15) */
+.anwesend{grid-template-columns:92px repeat(3,minmax(0,1fr))}
+.anwesend .ganz{white-space:nowrap}
+.personen.viele{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.personen.viele .zettel{min-width:0}
+.personen.viele button{height:44px;padding-top:9px;overflow:hidden;text-overflow:ellipsis}
+.tage.datum{margin-bottom:13px}
+.tage.datum .zettel{height:96px}
+.tage.datum .tag{gap:2px;white-space:nowrap}
+.tage.datum span+span{letter-spacing:-.8px}
+.felder{position:relative;z-index:4;display:flex;flex-wrap:wrap;justify-content:space-between;padding:5px 14px}
+.gastzettel{position:relative;z-index:4;padding:14px 14px 4px;overflow-wrap:anywhere}
+.gastzettel p{padding-right:4px}
+.gastzettel div{display:flex;gap:28px}
+.gastzettel button{min-height:44px;min-width:70px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+/* Lange Zeilen brechen um */
+.gericht>span:last-child,.reihe>span.n,.zutat,.schritt span{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+/* Nächster Schritt und Drucken, ohne Rollen sichtbar */
+.aktionen{display:flex;gap:8px;margin-bottom:13px}
+.aktionen button{flex:1;min-height:46px;padding:0 8px;text-align:center}
+.aktionen button{white-space:nowrap}
+.aktionen [data-a="nav"]{flex:1.5}
+.tage.datum{margin-left:-5px;margin-right:-5px;gap:3px}
+.tage.datum span+span{letter-spacing:-1.1px}
+.buehne .drucken{min-height:44px;padding:0 4px;z-index:5;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.buehne.quer .drucken{min-height:36px}
+/* Patrick Hand gibt es nur in einem Schnitt: nichts künstlich fetten */
+b,strong,h1,h2,h3{font-weight:400}
+div.anwesend:not(.zettel){margin-bottom:6px}
