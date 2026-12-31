@@ -479,7 +479,12 @@ function bereinige(umfeld, plan) {
   return { plan: p, geaendert };
 }
 
-const Logik = { ALLERGENE, ALLERGEN_NAME, MAHLZEITEN, OBST, regeln, pruefe, trifft, obstErlaubt, portionen, mitesser, rezeptVon,
+/* Suche über Name und Zutaten: Groß/Klein egal, "ä", "ae" und "a" gelten gleich */
+const faltung = t => String(t).toLowerCase().replace(/\u00ad/g, '').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+const suchtext = (r, Z) => faltung([r.name].concat((r.zutaten || []).map(z => `${(Z[z.id] || {}).name || ''} ${z.text || ''}`)).join(' '));
+const passtSuche = (text, frage) => faltung(frage).split(/\s+/).every(w => text.includes(w));
+
+const Logik = { faltung, suchtext, passtSuche, ALLERGENE, ALLERGEN_NAME, MAHLZEITEN, OBST, regeln, pruefe, trifft, obstErlaubt, portionen, mitesser, rezeptVon,
   passtMahlzeit, bedarfSlot, kosten, einkauf, obstInfo, mengeVon, obstKosten, obstVorschlag, geruest, plane, tauschAngebote, setzeMitesser, bereinige, alleSlots, kopie, preise, preisStand, istDa, hatBox, brotboxStandard, STILE, gefaellt, SCHWEIN, uebernimm,
   alsIso, plusTage, wochentag, tagImPlan, naechsterStart, brauchtPlan, zeigeWoche };
 if (typeof module !== 'undefined' && module.exports) module.exports = Logik;

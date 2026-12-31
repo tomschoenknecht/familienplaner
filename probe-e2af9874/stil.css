@@ -265,3 +265,14 @@ b,strong,h1,h2,h3{font-weight:400}
 div.anwesend:not(.zettel){margin-bottom:6px}
 /* Geräte verbinden */
 .code{overflow-wrap:anywhere;user-select:all}
+/* Gericht suchen */
+.suchzettel{position:sticky;top:0;z-index:10}
+.suchzettel .schild{display:none}
+.sucht .suchzettel .schild{display:block}
+.suchzettel input::-webkit-search-cancel-button{-webkit-appearance:none}
+.sucht h1,.sucht .unter,.sucht .neben,.sucht .kopfknopf,.sucht nav{display:none}
+.schirm.sucht .inhalt{top:8px;bottom:0;padding-bottom:420px}
+.gericht[hidden]{display:none}
+.gericht:disabled{opacity:.62}
+.gericht i{font-style:normal}
+.gericht b.drueber{color:var(--akzent)}

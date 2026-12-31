@@ -221,13 +221,40 @@ const FOTOS = [
 function foto(r, klasse, groesse) {
   const f = FOTOS.find(([muster]) => muster.test(r.name.replace(/\u00ad/g, '')));
   const datei = (window.BILDER || {})[r.id] || (f && `teller-${f[1]}.webp`);
-  return datei ? `<img class="foto ${klasse}" src="bilder/${datei}" alt="" width="${groesse}" height="${groesse}">` : '';
+  return datei ? `<img class="foto ${klasse}" src="bilder/${datei}" alt="" loading="lazy" width="${groesse}" height="${groesse}">` : '';
 }
 /* Trennstellen für lange Wörter in schmalen Feldern */
 const trennen = t => String(t).replace(/(Fränki)(?=sche)|(Mine)(?=strone)|(Über)(?=backen)|(Griechi)(?=scher)|(bällchen)(?=suppe)|(Fleisch)(?=bällchen)/g, '$&\u00ad').replace(/([a-zäöüß]{3})(butter|flocken|hähnchen|riegel|makkaroni|pfannkuchen|kuchen|gratin|auflauf|eintopf|suppe|braten|salat|pfanne|brot|brötchen|stäbchen|kartoffeln?|gemüse|fleisch|curry|pudding|brezel|gulasch|puffer|rouladen|schnitzel|spätzle|frikassee|frühstück)/gi, '$1\u00ad$2');
 /* Kurzname für die Wochenübersicht */
 const kurzname = r => trennen(r.name.replace(/\u00ad/g, '').split(/\s+(?:mit|an|nach|in|und|auf)\s+|\s*[&,(]\s*/i)[0].replace(/^(Eier|Vollkorn)p(?=fannkuchen)/, 'P').replace(/-Frühstück$/, ''));
 const zeit = r => [r.dauer && `${r.dauer} Minuten`, r.ruhe && `plus ${r.ruhe}`].filter(Boolean).join(', ');
+
+/* Restbetrag; von Hand gewählte Gerichte dürfen über dem Budget liegen */
+const restText = summe => summe > S.budget ? `${eur(summe - S.budget)} Euro drüber` : `Noch ${eur(S.budget - summe)} Euro`;
+const restKurz = summe => summe > S.budget ? `${eur(summe - S.budget)} über dem Budget` : `noch ${eur(S.budget - summe)}`;
+
+/* ---------- Gericht suchen ---------- */
+const suchfeld = () => zettel('weiss', `<div class="eingabe"><input id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Gericht suchen" aria-label="Gericht suchen" value="${esc(sicht.q || '')}"><button class="schild" data-a="sucheZu">Fertig</button></div>`, { klasse: 'suchzettel', w: .2 });
+/* Warum dieses Gericht für diese Esser nicht geht, je Person; null, wenn es geht */
+function ausschluss(r, esser) {
+  const e = L.pruefe(r, esser, ZUTATEN);
+  if (e.ok) return null;
+  const je = esser.map(p => [p, L.pruefe(r, [p], ZUTATEN)]).filter(x => !x[1].ok).map(([p, x]) => `${p.name}: ${x.grund.replace('Allergie: ', '')}`);
+  return je.join(', ') || e.grund;
+}
+/* Vorschläge zuerst, der Rest nach dem Alphabet */
+function sortiert(mahlzeiten) {
+  const passend = REZEPTE.filter(r => mahlzeiten.some(m => L.passtMahlzeit(r, m)));
+  const rang = r => { const i = S.angebot.indexOf(r.id); return i < 0 ? S.angebot.length : i; };
+  return passend.sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'de'));
+}
+const gerichtZeile = (r, attr, vorn, preis, nein) => `<button class="gericht" data-such="${esc(L.suchtext(r, ZUTATEN))}" ${attr} ${nein ? 'disabled' : ''}>${vorn}${foto(r, '', 54)}<span>${esc(r.name)}<br>${nein ? `<i>${esc(nein)}</i>` : `<b>${preis}</b> ${zeit(r)}`}</span></button>`;
+const gerichtListe = zeilen => zettel('weiss', `<div style="padding:9px 0">${zeilen}</div>`, { halt: 'magnet', l: 320, w: 0 }) + '<p class="frei" id="nichts" hidden>Kein Gericht gefunden.</p>';
+function filtere() {
+  let treffer = 0;
+  el.querySelectorAll('.gericht[data-such]').forEach(b => { b.hidden = !L.passtSuche(b.dataset.such, sicht.q || ''); if (!b.hidden) treffer++; });
+  const n = el.querySelector('#nichts'); if (n) n.hidden = !!treffer;
+}
 
 const SICHTEN = {
   laden() {
@@ -375,14 +402,22 @@ const SICHTEN = {
     const k = L.kosten(umfeld(), S.plan, S.obst), summe = k.summe;
     const abende = S.plan.tage.map((t, d) => t[3].art === 'rezept' ? { r: t[3].r, c: k.anteile[d * 4 + 3] } : null);
     const n = abende.filter(Boolean).length;
-    const zeilen = S.angebot.map(id => {
-      const r = rezept(id); if (!r || !L.pruefe(r, S.personen, ZUTATEN).ok) return '';
-      const a = abende.find(x => x && x.r === id);
-      const preis = a ? eur(a.c) : 'einzeln gekauft ' + eur(L.kosten(umfeld(), { tage: [[{ art: 'rezept', r: id, leute: S.personen.map(p => p.id) }]] }).summe);
-      return `<button class="gericht" role="checkbox" aria-checked="${!!a}" data-a="waehle" data-v="${id}"><span class="kasten">${kasten(!!a)}</span>${foto(r, '', 54)}<span>${esc(r.name)}<br><b>${preis}</b> ${zeit(r)}</span></button>`;
+    const frei = freierAbend();
+    const esser = frei < 0 ? S.personen : da(frei, 3);
+    const zeilen = sortiert(['abend']).map(r => {
+      const a = abende.find(x => x && x.r === r.id);
+      let preis = a ? eur(a.c) : '', nein = null;
+      if (!a) {
+        nein = ausschluss(r, esser);
+        if (!nein) {
+          preis = 'einzeln gekauft ' + eur(L.kosten(umfeld(), { tage: [[{ art: 'rezept', r: r.id, leute: S.personen.map(p => p.id) }]] }).summe);
+          if (frei >= 0) { const neu = L.kopie(S.plan); neu.tage[frei][3] = { art: 'rezept', r: r.id, leute: esser.map(p => p.id) }; const mehr = gesamt(neu) - S.budget; if (mehr > 0) preis += `</b> <b class="drueber">${eur(mehr)} über dem Budget`; }
+        }
+      }
+      return gerichtZeile(r, `role="checkbox" aria-checked="${!!a}" data-a="waehle" data-v="${r.id}"`, `<span class="kasten">${kasten(!!a)}</span>`, preis, nein);
     }).join('');
-    seite({ titel: `${eur(summe)} von ${euro(S.budget)} Euro`, unter: `${n} Abendessen gewählt, noch ${eur(S.budget - summe)} übrig`, neben: `${S.markt}, Stand ${stand()}`, nav: 0,
-      inhalt: '<p class="frei">Was soll es abends geben?</p>' + nichtsHinweis() + zettel('weiss', `<div style="padding:9px 0">${zeilen}</div>`, { halt: 'magnet', l: 320, w: .15 })
+    seite({ titel: `${eur(summe)} von ${euro(S.budget)} Euro`, unter: `${n} Abendessen gewählt, ${summe > S.budget ? restKurz(summe) : restKurz(summe) + ' übrig'}`, neben: `${S.markt}, Stand ${stand()}`, nav: 0,
+      inhalt: suchfeld() + '<p class="frei">Was soll es abends geben?</p>' + nichtsHinweis() + gerichtListe(zeilen)
         + '<p class="frei">Die Summe zählt alle Mahlzeiten und das Obst. Einzeln gekauft heißt: alle Packungen nur für dieses eine Gericht.</p><button class="schild breit" data-a="uebernehmen">Übernehmen</button>' });
   },
   woche() {
@@ -396,7 +431,7 @@ const SICHTEN = {
         <div class="leute">${leute().map(p => { const da = s.leute.includes(p.id); return `<button aria-pressed="${da}" aria-label="${esc(p.name)} ${da ? 'isst mit' : 'isst nicht mit'}" data-a="mit" data-v="${d}|${m}|${p.id}"><span class="${da ? 'da' : ''}">${esc(p.name.slice(0, 2))}${da ? '' : '<svg viewBox="0 0 33 28"><path d="M4 20C12 15 20 13 29 8" fill="none" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/></svg>'}</span></button>`; }).join('')}</div></div>`,
         { halt: 'tape', l: [58, 30, 70, 44][(d + m) % 4], s: [-4, 3, -3, 5][(d * 2 + m) % 4], w: WINKEL[(d * 3 + m) % 4], sp: (d + m) % 2 });
     }).join('')}</div>`).join('');
-    seite({ titel: `Noch ${eur(S.budget - summe)} Euro`, unter: `${eur(summe)} von ${euro(S.budget)} Euro, Richtpreise`, unterKlein: true, nav: 0,
+    seite({ titel: restText(summe), unter: `${eur(summe)} von ${euro(S.budget)} Euro, Richtpreise`, unterKlein: true, nav: 0,
       knopf: `<button class="kopfknopf klein" data-a="nav" data-v="ganz">Ganze Woche${Z(R, 20)}</button>`,
       inhalt: `${aktionen('<button class="schild" data-a="nav" data-v="einkauf">Zum Einkaufszettel</button><button class="schild" data-a="drucken" data-v="plan">Plan drucken</button>')}<div class="streifenplan">${spalten}</div>${nichtsHinweis()}<button class="schild breit" data-a="obstAuf">Obst ändern</button><button class="schild breit" data-a="planen">Woche neu planen</button>` });
   },
@@ -413,7 +448,7 @@ const SICHTEN = {
       const was = r ? esc(kurzname(r)) : s.art === 'rest' ? 'Schul\u00adessen' : s.nichts ? 'nichts passt' : Z(PLUS, 18);
       return `<button class="zelle" aria-label="${tagName(d)}, ${MAHL[m]}: ${r ? esc(r.name) : s.art === 'rest' ? RESTE : s.nichts ? 'nichts passt' : 'frei'}" data-a="slot" data-v="${d}|${m}"><span>${was}</span></button>`;
     }).join('')}`, { w: [.35, -.3, .25, -.35][d % 4], klasse: 'wochenraster eng' })).join('');
-    seite({ titel: `Noch ${eur(S.budget - summe)} Euro`, unter: 'Alle Mahlzeiten und Obst, Richtpreise', unterKlein: true, nav: 0,
+    seite({ titel: restText(summe), unter: 'Alle Mahlzeiten und Obst, Richtpreise', unterKlein: true, nav: 0,
       knopf: `<button class="kopfknopf eng" data-a="nav" data-v="woche">Tag für Tag${Z(R, 20)}</button>`,
       inhalt: `${aktionen('<button class="schild" data-a="nav" data-v="einkauf">Zum Einkaufszettel</button><button class="schild" data-a="drucken" data-v="plan">Plan drucken</button>')}<div class="wochenraster kopfzeile eng"><span></span>${MAHL.map(n => `<span>${n}</span>`).join('')}</div>${zeilen}${nichtsHinweis()}<button class="schild breit eng" style="margin-top:14px" data-a="planen">Woche neu planen</button>` });
   },
@@ -426,11 +461,20 @@ const SICHTEN = {
       plan = L.kopie(S.plan); plan.tage[d][m] = { art: slot.art, r: slot.r, leute: (m === 1 && kinder.length ? kinder : hier).map(p => p.id) };
     }
     sicht.leute = plan.tage[d][m].leute;
-    const angebote = L.tauschAngebote(umfeld(), plan, d, m, S.budget, S.obst).filter(a => !(slot.art === 'rezept' && a.rezept.id === slot.r));
-    const zeilen = angebote.map(a => `<button class="gericht" data-a="nimm" data-v="${a.rezept.id}">${foto(a.rezept, '', 54)}<span>${esc(a.rezept.name)}<br><b>${eur(a.anteil)}</b>${zeit(a.rezept)}</span></button>`).join('');
+    const esser = L.mitesser(plan.tage[d][m], leute());
+    const zeilen = !esser.length ? '' : sortiert([L.MAHLZEITEN[m]]).filter(r => !(slot.art === 'rezept' && r.id === slot.r)).map(r => {
+      const nein = ausschluss(r, esser);
+      let preis = '';
+      if (!nein) {
+        const neu = L.kopie(plan); neu.tage[d][m] = { art: 'rezept', r: r.id, leute: plan.tage[d][m].leute };
+        const k = L.kosten(umfeld(), neu, S.obst), mehr = k.summe - S.budget;
+        preis = eur(k.anteile[d * 4 + m]) + (mehr > 0 ? `</b> <b class="drueber">${eur(mehr)} über dem Budget` : '');
+      }
+      return gerichtZeile(r, `data-a="nimm" data-v="${r.id}"`, '', preis, nein);
+    }).join('');
     seite({ titel: 'Tauschen', unter: `${tagName(d)}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
-      inhalt: (m > 0 ? zettel('weiss', `<button class="reihe" data-a="nimm" data-v="rest">${m === 1 ? 'Keine Brotbox' : RESTE}</button>`, { w: .3 }) : '')
-        + (zeilen ? zettel('weiss', `<div style="padding:9px 0">${zeilen}</div>`, { halt: 'magnet', l: 320, w: 0 }) : `<p class="frei">${sicht.leute.length ? 'Gerade passt kein anderes Gericht zu euren Regeln und ins Budget.' : 'Zu dieser Mahlzeit ist niemand da.'}</p>`) });
+      inhalt: (zeilen ? suchfeld() : '') + (m > 0 ? zettel('weiss', `<button class="reihe" data-a="nimm" data-v="rest">${m === 1 ? 'Keine Brotbox' : RESTE}</button>`, { w: .3 }) : '')
+        + (zeilen ? gerichtListe(zeilen) : '<p class="frei">Zu dieser Mahlzeit ist niemand da.</p>') });
   },
   rezept() {
     const r = rezept(sicht.id), slot = sicht.d === undefined ? null : S.plan.tage[sicht.d][sicht.m];
@@ -462,13 +506,13 @@ const SICHTEN = {
     seite({ titel: 'Welches Obst<br>diese Woche?', unter: `${stueck} Stück für ${leute().length} am Tisch`, hochKopf: true, nav: sicht.schritt === 'woche' ? 0 : 1,
       inhalt: `<div class="raster" style="margin-bottom:13px">${karten}</div>`
         + (nicht.length ? `<p class="frei">Nicht in Saison: ${nicht.map(o => o.name).join(', ')}</p>` : '')
-        + `<p class="frei">Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p><p class="frei">Essen ${eur(essen)} und Obst ${eur(obst)} Euro<br>${eur(essen + obst)} von ${euro(S.budget)} Euro, noch ${eur(S.budget - essen - obst)}</p>
+        + `<p class="frei">Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p><p class="frei">Essen ${eur(essen)} und Obst ${eur(obst)} Euro<br>${eur(essen + obst)} von ${euro(S.budget)} Euro, ${restKurz(essen + obst)}</p>
         <button class="schild breit" data-a="obstFertig">${sicht.schritt === 'woche' ? 'Weiter zur Woche' : 'Zum Einkaufszettel'}</button>` });
   },
   einkauf() {
     const summe = gesamt();
     const inhalt = einkaufsliste().map((g, i) => gangZettel(g, !!S.zu[g.id], { l: S.zu[g.id] ? 150 + i * 14 : 168, s: i % 2 ? 3 : -3, w: [-.5, .4, -.4, .5][i % 4], sp: i % 2 })).join('');
-    seite({ titel: `Etwa ${eur(summe)} Euro`, unter: `${S.markt}, noch ${eur(S.budget - summe)} von ${euro(S.budget)} Euro`, neben: `Ab ${langdatum(0)}`, nav: 1,
+    seite({ titel: `Etwa ${eur(summe)} Euro`, unter: `${S.markt}, ${restKurz(summe)}, Budget ${euro(S.budget)} Euro`, neben: `Ab ${langdatum(0)}`, nav: 1,
       inhalt: aktionen('<button class="schild" data-a="drucken" data-v="liste">Liste drucken</button><button class="schild" data-a="drucken" data-v="plan">Plan drucken</button>') + inhalt + `<p class="frei">Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()} Gerechnet in ganzen Packungen.</p><button class="schild breit" data-a="obstAuf">Obst ändern</button>` });
   },
   familie() {
@@ -564,7 +608,7 @@ function uebernehmeStand() {
   setzeMarkt();
   speichere();
   if (sicht.name === 'start' && S.plan && !L.brauchtPlan(Object.keys(S.wochen), heuteIso())) return gehe('woche');
-  if (!EINGABEN.includes(sicht.name)) zeige();
+  if (!EINGABEN.includes(sicht.name) && document.activeElement?.id !== 'suche') zeige();
 }
 async function gleicheAb() {
   if (!S.sync) return;
@@ -604,6 +648,10 @@ function ausLink() {
   return true;
 }
 window.addEventListener('hashchange', ausLink);
+
+/* Erster Kochabend ohne Gericht, an dem jemand da ist */
+const freierAbend = () => S.plan.tage.findIndex((t, i) => S.kochtage[L.tagImPlan({ woche: S.woche }, i)] && t[3].art !== 'rezept' && da(i, 3).length);
+const meldeDrueber = () => { const mehr = gesamt() - S.budget; if (mehr > 0) melde(`Jetzt ${eur(mehr)} Euro über dem Budget.`); };
 
 function personenRaster() {
   return `<div class="raster">${S.personen.map((p, i) => {
@@ -688,7 +736,7 @@ function zeigeBuehne(g) {
       + `<div class="kauf">${gaenge.map((x, i) => gangZettel(x, !pcAuf[x.id], { l: pcAuf[x.id] ? 152 : 120 + i * 18, s: i % 2 ? 3 : -3, w: [-.4, .4, -.4, .4, -.3][i % 5], sp: i % 2 })).join('')}</div>`;
   }
   el.className = 'schirm buehne ' + g;
-  el.innerHTML = `<div class="ebene"><h1>Noch ${eur(S.budget - summe)} Euro</h1><p class="t unterzeile">${unter}</p>${nav}${inhalt}</div>`;
+  el.innerHTML = `<div class="ebene"><h1>${restText(summe)}</h1><p class="t unterzeile">${unter}</p>${nav}${inhalt}</div>`;
   if (g === 'quer') { const h = el.querySelector('h1'), u = el.querySelector('.unterzeile'); u.style.left = Math.max(262, h.offsetLeft + h.offsetWidth + 12) + 'px'; }
   passeNamen();
 }
@@ -746,6 +794,7 @@ function zeige() {
   if (g) zeigeBuehne(g); else SICHTEN[sicht.name]();
   gebaut = passeAn();
   if (g) passeNamen();
+  else { if (sicht.sucht) el.classList.add('sucht'); if (el.querySelector('#suche')) filtere(); }
   if (key === letzte) {
     const i = el.querySelector('.inhalt'); if (i) i.scrollTop = oben;
     const s = el.querySelector('.streifenplan'); if (s) s.scrollLeft = quer;
@@ -787,7 +836,6 @@ const TUN = {
   nav: v => v === 'einkauf' && !S.obstOk ? gehe('obst') : gehe(v),
   markt: v => {
     S.markt = v; setzeMarkt(); sichere();
-    if (S.plan && gesamt() > S.budget) return planeWoche('laden');
     zeige();
   },
   zuLaden: () => gehe('laden'), zuBudget: () => gehe('einr2'), zuLeute: () => gehe('leute'), zuFamilie: () => gehe('familie'),
@@ -867,9 +915,9 @@ const TUN = {
       const frei = plan.tage.findIndex((t, i) => S.kochtage[L.tagImPlan({ woche: S.woche }, i)] && t[3].art !== 'rezept' && da(i, 3).length && L.pruefe(rezept(id), da(i, 3), ZUTATEN).ok);
       if (frei < 0) return melde('Erst ein Gericht abwählen.');
       plan.tage[frei][3] = { art: 'rezept', r: id, leute: da(frei, 3).map(p => p.id) };
-      if (gesamt(plan) > S.budget) return melde('Das passt nicht ins Budget. Wählt erst ein teureres ab.');
     }
     neuerPlan(plan); zeige();
+    if (d < 0) meldeDrueber();
   },
   uebernehmen: () => gehe('obst', { schritt: 'woche' }),
   obstFertig: () => { const ziel = sicht.schritt === 'woche' ? 'woche' : 'einkauf'; S.obstOk = true; sichere(); gehe(ziel); },
@@ -882,13 +930,13 @@ const TUN = {
   nimm: v => {
     const { d, m, leute, von } = sicht, plan = L.kopie(S.plan);
     plan.tage[d][m] = v === 'rest' ? (m === 1 ? { art: 'leer', leute: [] } : { art: 'rest', leute }) : { art: 'rezept', r: v, leute };
-    if (gesamt(plan) > S.budget) return melde('Das passt nicht ins Budget.');
     neuerPlan(plan); gehe(von === 'ganz' ? 'ganz' : 'woche');
+    meldeDrueber();
   },
   zurueck: () => gehe(sicht.von === 'rezepte' ? 'rezepte' : sicht.von === 'ganz' ? 'ganz' : 'woche'),
   mit: v => {
     const [d, m, pid] = v.split('|');
-    const e = L.setzeMitesser(umfeld(), S.plan, Number(d), Number(m), pid, S.budget, S.obst);
+    const e = L.setzeMitesser(umfeld(), S.plan, Number(d), Number(m), pid, Math.max(S.budget, gesamt()), S.obst);
     const name = leute().find(p => p.id === pid).name;
     if (!e.ok) return melde(`Für ${name} passt hier nichts zu Regeln und Budget.`);
     neuerPlan(e.plan); zeige();
@@ -897,6 +945,7 @@ const TUN = {
   wer: v => { const [d, m] = v.split('|').map(Number); gehe('wer', { d, m, von: 'woche' }); },
   lese: id => gehe('rezept', { id, von: 'rezepte' }),
   rezepte: () => gehe('rezepte'),
+  sucheZu: () => { sicht.sucht = false; document.activeElement?.blur(); zeige(); },
   geraete: () => gehe('geraete'),
   geraeteZurueck: () => gehe(S.fertig ? 'familie' : 'laden'),
   codeNeu: () => {
@@ -941,7 +990,14 @@ el.addEventListener('submit', ev => {
   if (f.dataset.liste === 'eigeneAllergien') sicht.p.keine = false;
   sicht.eingabe = false; zeige();
 });
+/* Beim Suchen rückt das Feld ganz nach oben, damit die Tastatur nichts verdeckt */
+el.addEventListener('focusin', ev => {
+  if (ev.target.id !== 'suche' || sicht.sucht) return;
+  sicht.sucht = true; el.classList.add('sucht');
+  el.querySelector('.inhalt').scrollTop = 0; window.scrollTo(0, 0);
+});
 el.addEventListener('input', ev => {
+  if (ev.target.id === 'suche') { sicht.q = ev.target.value; filtere(); el.querySelector('.inhalt').scrollTop = 0; return blende(); }
   if (ev.target.id === 'gastname') { sicht.p.name = ev.target.value.replace(/\|/g, ' '); return; }
   if (ev.target.id !== 'regler') return;
   S.budget = Number(ev.target.value) * 100; sichere();
@@ -955,7 +1011,6 @@ function start() {
     const b = L.bereinige(umfeld(), S.plan);
     S.plan = b.plan;
     S.obst = obstWahl();
-    if (gesamt() > S.budget) return planeWoche('woche');
     sichere();
     /* Mitten im Einkauf: nach dem Neuladen wieder der Zettel */
     const offen = S.amZettel && S.obstOk && Object.keys(S.haken).length && einkaufsliste().some(g => g.waren.some(w => !S.haken[w.id]));
