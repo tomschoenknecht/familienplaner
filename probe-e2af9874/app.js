@@ -120,7 +120,7 @@ function planeWoche(danach, woche = (S.plan && S.woche) || anstehend(), neu = fa
   Sync.leereHaken(S, woche, Date.now());
   S.plan = e.plan; S.obst = obst; S.haken = {}; S.fertig = true;
   const gewaehlt = S.plan.tage.map(t => t[3]).filter(s => s.art === 'rezept').map(s => s.r);
-  const weitere = REZEPTE.filter(r => !gewaehlt.includes(r.id) && L.passtMahlzeit(r, 'abend') && L.pruefe(r, S.personen, ZUTATEN).ok)
+  const weitere = REZEPTE.filter(r => !gewaehlt.includes(r.id) && L.passtMahlzeit(r, 'abend') && L.pruefe(r, S.personen, ZUTATEN).ok && !L.abgeneigt(r, S.personen, ZUTATEN).length)
     .map(r => ({ r, x: Math.random() + leute().filter(p => L.gefaellt(p, r)).length })).sort((a, b) => b.x - a.x).slice(0, 4).map(x => x.r.id);
   S.angebot = [...new Set(gewaehlt)].concat(weitere);
   sichere();
@@ -248,7 +248,7 @@ function sortiert(mahlzeiten) {
   const rang = r => { const i = S.angebot.indexOf(r.id); return i < 0 ? S.angebot.length : i; };
   return passend.sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'de'));
 }
-const gerichtZeile = (r, attr, vorn, preis, nein) => `<button class="gericht" data-such="${esc(L.suchtext(r, ZUTATEN))}" ${attr} ${nein ? 'disabled' : ''}>${vorn}${foto(r, '', 54)}<span>${esc(r.name)}<br>${nein ? `<i>${esc(nein)}</i>` : `<b>${preis}</b> ${zeit(r)}`}</span></button>`;
+const gerichtZeile = (r, attr, vorn, preis, nein, mag) => `<button class="gericht" data-such="${esc(L.suchtext(r, ZUTATEN))}" ${attr} ${nein ? 'disabled' : ''}>${vorn}${foto(r, '', 54)}<span>${esc(r.name)}<br>${nein ? `<i>${esc(nein)}</i>` : `<b>${preis}</b> ${zeit(r)}${mag ? `<br><i>${esc(mag)}</i>` : ''}`}</span></button>`;
 const gerichtListe = zeilen => zettel('weiss', `<div style="padding:9px 0">${zeilen}</div>`, { halt: 'magnet', l: 320, w: 0 }) + '<p class="frei" id="nichts" hidden>Kein Gericht gefunden.</p>';
 function filtere() {
   let treffer = 0;
@@ -311,7 +311,7 @@ const SICHTEN = {
       const liste = [L.SCHWEIN, 'Oliven', 'Pilze', 'Rosenkohl', 'Spinat', 'Zwiebeln', 'Paprika', 'Brokkoli', 'Tomaten', 'Auberginen', 'Zucchini', 'Rote Bete', 'Blumenkohl'];
       knopf = `<button class="kopfknopf" data-a="weiter">Überspringen${Z(R)}</button>`;
       inhalt = wahlkarten('abneigungen', liste.map(x => [x, x]), 2) + eintragen('abneigungen', 'zum Beispiel Fenchel', liste)
-        + `<p class="frei">Das kommt nicht auf ${name}s Teller.</p>`;
+        + `<p class="frei">Das schlagen wir ${name} nicht vor.</p>`;
     } else {
       knopf = `<button class="kopfknopf" data-a="weiter">Überspringen${Z(R)}</button>`;
       /* Früher eingetragene Gerichte bleiben sichtbar und lassen sich abwählen */
@@ -414,7 +414,7 @@ const SICHTEN = {
           if (frei >= 0) { const neu = L.kopie(S.plan); neu.tage[frei][3] = { art: 'rezept', r: r.id, leute: esser.map(p => p.id) }; const mehr = gesamt(neu) - S.budget; if (mehr > 0) preis += `</b> <b class="drueber">${eur(mehr)} über dem Budget`; }
         }
       }
-      return gerichtZeile(r, `role="checkbox" aria-checked="${!!a}" data-a="waehle" data-v="${r.id}"`, `<span class="kasten">${kasten(!!a)}</span>`, preis, nein);
+      return gerichtZeile(r, `role="checkbox" aria-checked="${!!a}" data-a="waehle" data-v="${r.id}"`, `<span class="kasten">${kasten(!!a)}</span>`, preis, nein, L.magNicht(r, a ? L.mitesser(S.plan.tage[abende.indexOf(a)][3], leute()) : esser, ZUTATEN));
     }).join('');
     seite({ titel: `${eur(summe)} von ${euro(S.budget)} Euro`, unter: `${n} Abendessen gewählt, ${summe > S.budget ? restKurz(summe) : restKurz(summe) + ' übrig'}`, neben: `${S.markt}, Stand ${stand()}`, nav: 0,
       inhalt: suchfeld() + '<p class="frei">Was soll es abends geben?</p>' + nichtsHinweis() + gerichtListe(zeilen)
@@ -470,7 +470,7 @@ const SICHTEN = {
         const k = L.kosten(umfeld(), neu, S.obst), mehr = k.summe - S.budget;
         preis = eur(k.anteile[d * 4 + m]) + (mehr > 0 ? `</b> <b class="drueber">${eur(mehr)} über dem Budget` : '');
       }
-      return gerichtZeile(r, `data-a="nimm" data-v="${r.id}"`, '', preis, nein);
+      return gerichtZeile(r, `data-a="nimm" data-v="${r.id}"`, '', preis, nein, L.magNicht(r, esser, ZUTATEN));
     }).join('');
     seite({ titel: 'Tauschen', unter: `${tagName(d)}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
       inhalt: (zeilen ? suchfeld() : '') + (m > 0 ? zettel('weiss', `<button class="reihe" data-a="nimm" data-v="rest">${m === 1 ? 'Keine Brotbox' : RESTE}</button>`, { w: .3 }) : '')
@@ -479,14 +479,14 @@ const SICHTEN = {
   rezept() {
     const r = rezept(sicht.id), slot = sicht.d === undefined ? null : S.plan.tage[sicht.d][sicht.m];
     const esser = slot && slot.leute.length ? L.mitesser(slot, leute()) : S.personen;
-    const e = L.pruefe(r, esser, ZUTATEN);
+    const e = L.pruefe(r, esser, ZUTATEN), mag = L.magNicht(r, esser, ZUTATEN);
     const zutaten = (e.ok ? e.zutaten : r.zutaten).filter(z => z.text !== '').map(z => `<p class="zutat">${esc(z.text || ZUTATEN[z.id]?.name || z.id)}</p>`).join('');
     const q = r.quelle, ver = q && /by-sa (\d\.\d)/i.exec(q.lizenz || ''), lizenzUrl = ver ? `https://creativecommons.org/licenses/by-sa/${ver[1]}/deed.de` : null;
     const link = (url, t) => /^https?:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t}</a>` : t;
     seite({ titel: esc(r.name), unter: [zeit(r), esser.length ? `ihr braucht ${zahl(L.portionen(esser))} Portionen` : ''].filter(Boolean).join(', '), nav: 0,
       knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
       inhalt: zettel('weiss', `<div class="rezept">${foto(r, 'gross', 150)}
-          ${e.ok ? '' : `<p class="ersatz">Nicht für alle am Tisch: ${esc(e.grund)}</p>`}
+          ${e.ok ? '' : `<p class="ersatz">Nicht für alle am Tisch: ${esc(e.grund)}</p>`}${mag ? `<p class="ersatz">${esc(mag)}</p>` : ''}
           <p class="zutat">Mengen für ${esc(r.portionen)} Portionen</p>${zutaten}
           ${e.ersetzt.length ? `<p class="ersatz">Ohne Alkohol: ${e.ersetzt.map(x => `statt ${esc(x.statt)} nehmt ${esc(x.text)}`).join('; ')}. Das gilt auch in den Schritten.</p>` : ''}
           ${(r.schritte || []).map((s, i) => `<p class="schritt"><i>${i + 1}</i><span>${esc(s)}</span></p>`).join('')}

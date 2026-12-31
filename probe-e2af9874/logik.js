@@ -83,13 +83,11 @@ function regeln(leute) {
     const verboten = l => l.forEach(a => r.arten.add(a));
     if (p.ernaehrung === 'vegetarisch') verboten(['fleisch', 'schwein', 'fisch', 'meeresfrucht', 'gelatine']);
     if (p.ernaehrung === 'vegan') r.vegan = true;
-    /* "Schweinefleisch" bei "Magst du nicht" schließt strikt aus, auch Gelatine */
-    if ((p.abneigungen || []).includes(SCHWEIN)) verboten(['schwein', 'gelatine']);
     if (p.halal) { verboten(['schwein', 'gelatine']); r.ohneAlkohol = true; }
     if (p.koscher) { verboten(['schwein', 'meeresfrucht', 'gelatine']); r.koscher = true; }
     if (p.kind) r.ohneAlkohol = true;
   }
-  r.unbekanntesGesperrt = !!(r.allergene.size || r.eigene.length || r.abneigungen.length || r.arten.size || r.vegan || r.koscher || r.ohneAlkohol);
+  r.unbekanntesGesperrt = !!(r.allergene.size || r.eigene.length || r.arten.size || r.vegan || r.koscher || r.ohneAlkohol);
   return r;
 }
 
@@ -106,7 +104,6 @@ function zutatGrund(z, text, r) {
   const art = z.art;
   for (const a of allergeneVon(z)) if (r.allergene.has(a)) return 'Allergie: ' + (ALLERGEN_NAME[a] || a);
   for (const e of r.eigene) if (trifft(e, z.name) || trifft(e, text)) return 'Allergie: ' + e;
-  for (const e of r.abneigungen) if (trifft(e, z.name) || trifft(e, text)) return 'mag nicht: ' + e;
   if (r.vegan && art.length) return 'nicht vegan';
   for (const x of art) if (r.arten.has(x)) return 'Ernährung: ' + z.name;
   return null;
@@ -117,7 +114,7 @@ function pruefe(rezept, leute, Z) {
   const r = regeln(leute);
   const nein = grund => ({ ok: false, grund, zutaten: [], ersetzt: [] });
   if (!rezept || !Array.isArray(rezept.zutaten) || !rezept.zutaten.length) return nein('keine Zutaten');
-  for (const e of r.abneigungen.concat(r.eigene)) if (trifft(e, rezept.name)) return nein('nicht gewünscht: ' + e);
+  for (const e of r.eigene) if (trifft(e, rezept.name)) return nein('Allergie: ' + e);
   const zutaten = [], ersetzt = [];
   for (const posten of rezept.zutaten) {
     const z = Z[posten.id];
@@ -142,6 +139,27 @@ function pruefe(rezept, leute, Z) {
   }
   if (r.koscher && fleisch && milch) return nein('Fleisch und Milch zusammen');
   return { ok: true, grund: null, zutaten, ersetzt };
+}
+
+/* "Magst du nicht" sperrt nie: wer von den Essern etwas an diesem Gericht nicht mag, als [{name, was}] */
+const ARTIKEL = { [SCHWEIN]: 'kein', Rosenkohl: 'keinen', Spinat: 'keinen', Brokkoli: 'keinen', Blumenkohl: 'keinen',
+  Oliven: 'keine', Pilze: 'keine', Zwiebeln: 'keine', Paprika: 'keine', Tomaten: 'keine', Auberginen: 'keine', Zucchini: 'keine', 'Rote Bete': 'keine' };
+function abgeneigt(rezept, leute, Z) {
+  if (!leute.some(p => (p.abneigungen || []).length)) return [];
+  const e = pruefe(rezept, leute, Z), zutaten = e.ok ? e.zutaten : rezept.zutaten || [];
+  const drin = was => trifft(was, rezept.name) || zutaten.some(posten => {
+    const z = Z[posten.id];
+    if (was === SCHWEIN && z && (z.art || []).some(a => a === 'schwein' || a === 'gelatine')) return true;
+    return trifft(was, (z && z.name) || '') || trifft(was, posten.text || '');
+  });
+  const aus = [];
+  for (const p of leute) for (const was of p.abneigungen || []) if (drin(was)) aus.push({ name: p.name, was });
+  return aus;
+}
+function magNicht(rezept, leute, Z) {
+  const je = new Map();
+  for (const x of abgeneigt(rezept, leute, Z)) je.set(x.name, (je.get(x.name) || []).concat(ARTIKEL[x.was] ? ARTIKEL[x.was] + ' ' + x.was : x.was));
+  return [...je].map(([name, l]) => name + (/^kein/.test(l[0]) ? ' mag ' : ' mag nicht: ') + l.join(', ')).join('; ');
 }
 
 function obstErlaubt(o, leute) {
@@ -269,7 +287,9 @@ function obstKosten(wahl, Z) {
   return OBST.reduce((a, o) => { if (!(wahl && wahl[o.id] > 0)) return a; const i = obstInfo(o, Z); return a + Math.ceil(wahl[o.id] / i.pack - 1e-9) * i.preis; }, 0);
 }
 function obstVorschlag(personen, monat) {
-  const sorten = OBST.filter(o => o.monate.includes(monat) && obstErlaubt(o, personen)).filter(o => ['aepfel', 'mandarinen', 'bananen', 'erdbeeren', 'pflaumen'].includes(o.id)).slice(0, 3);
+  const erlaubt = OBST.filter(o => o.monate.includes(monat) && obstErlaubt(o, personen)).filter(o => ['aepfel', 'mandarinen', 'bananen', 'erdbeeren', 'pflaumen'].includes(o.id));
+  const gern = erlaubt.filter(o => !personen.some(p => (p.abneigungen || []).some(e => trifft(e, o.name))));
+  const sorten = (gern.length ? gern : erlaubt).slice(0, 3);
   const je = sorten.length ? Math.ceil(personen.length * 7 / sorten.length) : 0;
   return Object.fromEntries(sorten.map(o => [o.id, je]));
 }
@@ -343,9 +363,9 @@ function plane(umfeld, personen, kochtage, budget, opt) {
       if (!e.ok) return null;
       const b = summiere(e.zutaten, portionen(leute) / (parseFloat(r.portionen) || 4), u.zutaten);
       const lieb = leute.filter(p => gefaellt(p, r)).length;
-      return { id: r.id, b, lieb, fam: familie(r.name), einfach: einfach(r.name) };
+      return { id: r.id, b, lieb, fam: familie(r.name), einfach: einfach(r.name), mag: !abgeneigt(r, leute, u.zutaten).length };
     }).filter(Boolean));
-    const cands = vorrat.get(key);
+    const alle = vorrat.get(key), gern = alle.filter(c => c.mag), cands = gern.length ? gern : alle;
     if (!cands.length) { slot.art = 'leer'; slot.nichts = true; delete slot.r; return; }
     offen.push({ slot, m, cands, gruppe: GRUPPE(m), schultag: m === 0 && tagImPlan(opt.anw, d) < 5 });
   }));
@@ -459,7 +479,8 @@ function setzeMitesser(umfeld, plan, d, m, pid, budget, obst) {
   if (slot.art !== 'rezept' || !leute.length) return !da && !passt(neu) ? { ok: false, plan } : { ok: true, plan: neu };
   const r = rezeptVon(umfeld, slot.r);
   if (r && pruefe(r, mitesser(slot, umfeld.personen), umfeld.zutaten).ok && (da || passt(neu))) return { ok: true, plan: neu };
-  const angebote = tauschAngebote(umfeld, neu, d, m, budget, obst).sort((a, b) => a.summe - b.summe);
+  const esser = mitesser(slot, umfeld.personen), meidet = a => abgeneigt(a.rezept, esser, umfeld.zutaten).length ? 1 : 0;
+  const angebote = tauschAngebote(umfeld, neu, d, m, budget, obst).sort((a, b) => meidet(a) - meidet(b) || a.summe - b.summe);
   if (!angebote.length) return { ok: false, plan };
   neu.tage[d][m].r = angebote[0].rezept.id;
   return { ok: true, plan: neu, getauscht: angebote[0].rezept };
@@ -484,7 +505,7 @@ const faltung = t => String(t).toLowerCase().replace(/\u00ad/g, '').replace(/ä/
 const suchtext = (r, Z) => faltung([r.name].concat((r.zutaten || []).map(z => `${(Z[z.id] || {}).name || ''} ${z.text || ''}`)).join(' '));
 const passtSuche = (text, frage) => faltung(frage).split(/\s+/).every(w => text.includes(w));
 
-const Logik = { faltung, suchtext, passtSuche, ALLERGENE, ALLERGEN_NAME, MAHLZEITEN, OBST, regeln, pruefe, trifft, obstErlaubt, portionen, mitesser, rezeptVon,
+const Logik = { faltung, suchtext, passtSuche, ALLERGENE, ALLERGEN_NAME, MAHLZEITEN, OBST, regeln, pruefe, abgeneigt, magNicht, trifft, obstErlaubt, portionen, mitesser, rezeptVon,
   passtMahlzeit, bedarfSlot, kosten, einkauf, obstInfo, mengeVon, obstKosten, obstVorschlag, geruest, plane, tauschAngebote, setzeMitesser, bereinige, alleSlots, kopie, preise, preisStand, istDa, hatBox, brotboxStandard, STILE, gefaellt, SCHWEIN, uebernimm,
   alsIso, plusTage, wochentag, tagImPlan, naechsterStart, brauchtPlan, zeigeWoche };
 if (typeof module !== 'undefined' && module.exports) module.exports = Logik;
