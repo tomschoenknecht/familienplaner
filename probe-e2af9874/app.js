@@ -83,10 +83,13 @@ const gesamt = (plan = S.plan) => L.kosten(umfeld(), plan, S.obst).summe;
 
 /* In Tests lässt sich das Datum über window.ZETTELINI_HEUTE ("JJJJ-MM-TT") setzen */
 const heute = () => window.ZETTELINI_HEUTE ? new Date(window.ZETTELINI_HEUTE + 'T12:00') : new Date();
-const anstehend = () => L.wocheFuer(heute());
+const heuteIso = () => L.alsIso(heute());
+/* Vorbelegt ist der zuletzt gewählte Wochentag, anfangs Samstag */
+const anstehend = () => L.naechsterStart(heuteIso(), S.startTag ?? 5);
 function tagIn(woche, i) { const d = new Date(woche + 'T12:00'); d.setDate(d.getDate() + i); return d; }
 const tagKurz = (woche, i) => `${tagIn(woche, i).getDate()}.${tagIn(woche, i).getMonth() + 1}.`;
 const datum = i => tagIn(S.woche || anstehend(), i);
+const tagName = (i, woche = S.woche || anstehend()) => TAGE[L.tagImPlan({ woche }, i)];
 const kurzdatum = i => `${datum(i).getDate()}.${datum(i).getMonth() + 1}.`;
 const langdatum = i => `${datum(i).getDate()}. ${MONATE[datum(i).getMonth()]}`;
 const monat = () => datum(0).getMonth() + 1;
@@ -219,7 +222,7 @@ function foto(r, klasse, groesse) {
   return datei ? `<img class="foto ${klasse}" src="bilder/${datei}" alt="" width="${groesse}" height="${groesse}">` : '';
 }
 /* Trennstellen für lange Wörter in schmalen Feldern */
-const trennen = t => String(t).replace(/(Fränki)(?=sche)|(Mine)(?=strone)|(Über)(?=backen)/g, '$&\u00ad').replace(/([a-zäöüß]{3})(butter|flocken|hähnchen|riegel|makkaroni|pfannkuchen|kuchen|gratin|auflauf|eintopf|suppe|braten|salat|pfanne|brot|brötchen|stäbchen|kartoffeln?|gemüse|fleisch|curry|pudding|brezel|gulasch|puffer|rouladen|schnitzel|spätzle|frikassee|frühstück)/gi, '$1\u00ad$2');
+const trennen = t => String(t).replace(/(Fränki)(?=sche)|(Mine)(?=strone)|(Über)(?=backen)|(Griechi)(?=scher)|(bällchen)(?=suppe)|(Fleisch)(?=bällchen)/g, '$&\u00ad').replace(/([a-zäöüß]{3})(butter|flocken|hähnchen|riegel|makkaroni|pfannkuchen|kuchen|gratin|auflauf|eintopf|suppe|braten|salat|pfanne|brot|brötchen|stäbchen|kartoffeln?|gemüse|fleisch|curry|pudding|brezel|gulasch|puffer|rouladen|schnitzel|spätzle|frikassee|frühstück)/gi, '$1\u00ad$2');
 /* Kurzname für die Wochenübersicht */
 const kurzname = r => trennen(r.name.replace(/\u00ad/g, '').split(/\s+(?:mit|an|nach|in|und|auf)\s+|\s*[&,(]\s*/i)[0].replace(/^(Eier|Vollkorn)p(?=fannkuchen)/, 'P').replace(/-Frühstück$/, ''));
 const zeit = r => [r.dauer && `${r.dauer} Minuten`, r.ruhe && `plus ${r.ruhe}`].filter(Boolean).join(', ');
@@ -292,14 +295,20 @@ const SICHTEN = {
     seite({ titel, unter, hochKopf: true, knopf, inhalt, fuss: fussKnoepfe(n === 3 ? 'Fertig' : 'Weiter', 'weiter', 'frageZurueck', !fertig) });
     el.querySelector('#eigen')?.focus();
   },
+  start() {
+    seite({ titel: 'Ab welchem<br>Tag?', unter: 'Geplant werden 7 Tage.', hochKopf: true,
+      inhalt: startTage().map((w, i) => { const an = w === sicht.tag, tag = L.wochentag(w);
+        return zettel(FA[tag], `<button class="reihe" role="radio" aria-checked="${an}" data-a="startTag" data-v="${w}">${kreis(an, 27)}<span class="n">${TAGE[tag]}</span><span class="wert">${tagKurz(w, 0)}</span></button>`, { w: i % 2 ? .4 : -.4, sp: i % 2, halt: an ? 'magnet' : '', l: 280 }); }).join(''),
+      fuss: fussKnoepfe('Weiter', 'startWeiter', 'startZurueck') });
+  },
   brotbox() {
     const box = sicht.box;
     const woche = sicht.anw.woche;
-    seite({ titel: 'Wer braucht<br>eine Brotbox?', unter: `Woche ${tagKurz(woche, 0)} bis ${tagKurz(woche, 6)}, 1 von 2`, hochKopf: true,
+    seite({ titel: 'Wer braucht<br>eine Brotbox?', unter: wochentext(woche), hochKopf: true,
       inhalt: `<p class="frei">${Object.keys(S.brotbox).length ? 'Eure letzte Wahl steht schon da.' : 'Für Kinder ist Montag bis Freitag vorgemerkt.'}</p>` + S.personen.map((p, i) => {
         const b = box[p.id], name = esc(p.name);
         return zettel(FARBEN[i % 7], `<div class="wahl" role="radiogroup" aria-label="Brotbox für ${name}"><span class="n">${name}, ${p.kind ? 'Kind' : 'Erwachsen'}</span>${[1, 0].map(j => `<button class="wahlfeld" role="radio" aria-checked="${b.ja === !!j}" data-a="box" data-v="${p.id}|${j}">${kreis(b.ja === !!j, 27)}${j ? 'ja' : 'nein'}</button>`).join('')}</div>`
-          + (b.ja ? `<div class="wochentage">${b.tage.map((x, d) => `<button role="checkbox" aria-checked="${!!x}" aria-label="${TAGE[d]}" data-a="boxTag" data-v="${p.id}|${d}">${TAGE[d].slice(0, 2)}<br>${tagKurz(woche, d)}${kasten(x)}</button>`).join('')}</div>` : ''),
+          + (b.ja ? `<div class="wochentage">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = L.tagImPlan(sicht.anw, i), x = b.tage[d]; return d > 4 ? '' : `<button role="checkbox" aria-checked="${!!x}" aria-label="${TAGE[d]}" data-a="boxTag" data-v="${p.id}|${d}">${TAGE[d].slice(0, 2)}<br>${tagKurz(woche, i)}${kasten(x)}</button>`; }).join('')}</div>` : ''),
           { w: i % 2 ? .4 : -.4, sp: i % 2, halt: i % 2 ? 'magnet' : 'tape', l: [150, 164, 140, 164][i % 4] });
       }).join(''),
       fuss: fussKnoepfe('Weiter', 'boxWeiter', 'boxZurueck') });
@@ -313,8 +322,8 @@ const SICHTEN = {
       knopf: `<button class="kopfknopf" data-a="gaesteAuf">${a.gaeste.length ? (a.gaeste.length > 1 ? a.gaeste.length + ' Gäste' : '1 Gast') + Z(R) : Z(PLUS) + 'Gast dazu'}</button>`,
       inhalt: `<div class="personen ${viele ? 'viele' : ''}" role="tablist">${alle.map((x, i) => { const g = i >= S.personen.length, z = zahl(x, g); return zettel(FARBEN[i % 7], `<button role="tab" aria-selected="${i === sicht.wer}" data-a="wannWer" data-v="${i}"><span>${esc(x.name)}</span>${viele ? '' : `<span>${g ? z + '× da' : z ? z + '× weg' : 'da'}</span>`}</button>`, { w: i % 2 ? .5 : -.5, sp: i % 2, halt: i === sicht.wer ? 'magnet' : '', l: 56 }); }).join('')}</div>
         <div class="anwesend"><span></span><span>Frühstück</span><span>Mittag</span><span>Abend</span></div>`
-        + TAGE.map((t, d) => {
-          const x = [0, 2, 3].map(m => ist(p, d, m)), kein = !x.some(Boolean);
+        + [0, 1, 2, 3, 4, 5, 6].map(d => {
+          const t = tagName(d, woche), x = [0, 2, 3].map(m => ist(p, d, m)), kein = !x.some(Boolean);
           return zettel(kein ? 'weiss' : FA[d], `<button class="ganz ${kein && !gast ? 'strich' : ''}" aria-label="${t}, ${tagKurz(woche, d)}, ganzer Tag" data-a="wannTag" data-v="${d}">${t.slice(0, 2)} ${tagKurz(woche, d)}</button>${x.map((j, i) => `<button role="checkbox" aria-checked="${j}" aria-label="${t}, ${['Frühstück', 'Mittag', 'Abend'][i]}" data-a="wannMahl" data-v="${d}|${[0, 2, 3][i]}">${kasten(j)}</button>`).join('')}`, { klasse: 'anwesend', w: d % 2 ? .2 : -.2, sp: d % 2 });
         }).join('') + (viele ? '' : `<p class="frei">${gast ? 'Tippt auf den Tag für alle drei.' : 'Ganzer Tag weg? Tippt auf den Tag.'}</p>`),
       fuss: fussKnoepfe('Woche vorschlagen', 'los', 'wannZurueck') });
@@ -326,7 +335,7 @@ const SICHTEN = {
       inhalt: a.gaeste.map((g, i) => {
         const essen = [g.kind ? 'Kind' : 'Erwachsen', g.ernaehrung === 'alles' ? 'isst alles' : g.ernaehrung, g.halal && 'halal', g.koscher && 'koscher'].filter(Boolean).join(', ');
         const nicht = [...g.allergien.map(x => L.ALLERGEN_NAME[x]), ...g.eigeneAllergien];
-        const tage = [...new Set(g.kommt.map(x => +x[0]))].sort().map(d => TAGE[d].slice(0, 2) + ' ' + tagKurz(a.woche, d));
+        const tage = [...new Set(g.kommt.map(x => +x[0]))].sort().map(d => tagName(d, a.woche).slice(0, 2) + ' ' + tagKurz(a.woche, d));
         const mahl = ['0', '2', '3'].filter(m => g.kommt.some(x => x.endsWith('|' + m))).map(m => W[m]);
         return zettel(FARBEN[(i + 4) % 7], `<div class="gastzettel"><p>${esc(g.name)}</p><p>${essen}</p><p>${nicht.length ? 'Ohne ' + esc(und(nicht)) : 'Verträgt alles'}</p>${g.abneigungen.includes(L.SCHWEIN) ? `<p>mag kein ${L.SCHWEIN}</p>` : ''}<p>${und(tage) || 'isst diese Woche nicht mit'}</p><p>${und(mahl)}</p><div><button data-a="gastAendern" data-v="${i}">Ändern</button><button data-a="gastWeg" data-v="${i}">Entfernen</button></div></div>`,
           { halt: i % 2 ? 'magnet' : 'tape', l: i % 2 ? 300 : 270, w: i % 2 ? .4 : -.4, sp: i % 2 });
@@ -340,7 +349,7 @@ const SICHTEN = {
       inhalt: zettel('weiss', `<div class="eingabe"><input id="gastname" maxlength="20" autocomplete="off" placeholder="Name, zum Beispiel Mia" aria-label="Name" value="${esc(p.name)}"></div>`, { halt: 'magnet', l: 300, w: .3 })
         + zettel('gelb', `<div class="felder">${feld('Kind', p.kind === true, 1, 'kind', 1, 150)}${feld('Erwachsen', p.kind === false, 1, 'kind', 0, 150)}</div>`, { w: -.3 })
         + zettel('gruen', `<div class="felder">${['alles', 'vegetarisch', 'vegan'].map(x => feld(x, p.ernaehrung === x, 1, 'kost', x)).join('')}${feld('halal', p.halal, 0, 'regel', 'halal', 150)}${feld('koscher', p.koscher, 0, 'regel', 'koscher', 150)}${feld('mag kein ' + L.SCHWEIN, p.abneigungen.includes(L.SCHWEIN), 0, 'mag', 'abneigungen|' + L.SCHWEIN, 320)}</div>`, { halt: 'tape', l: 230, w: .3, sp: 1 })
-        + `<div class="tage datum">${TAGE.map((t, d) => { const x = p.tage.includes(d); return zettel(x ? FA[d] : 'weiss', `<button class="tag" role="checkbox" aria-checked="${x}" aria-label="${t}, ${tagKurz(woche, d)}" data-a="gastTag" data-v="${d}"><span>${t.slice(0, 2)}</span><span>${tagKurz(woche, d)}</span>${kasten(x)}</button>`, { w: d % 2 ? .6 : -.6, sp: d % 2 }); }).join('')}</div>`
+        + `<div class="tage datum">${[0, 1, 2, 3, 4, 5, 6].map(d => { const t = tagName(d, woche), x = p.tage.includes(d); return zettel(x ? FA[d] : 'weiss', `<button class="tag" role="checkbox" aria-checked="${x}" aria-label="${t}, ${tagKurz(woche, d)}" data-a="gastTag" data-v="${d}"><span>${t.slice(0, 2)}</span><span>${tagKurz(woche, d)}</span>${kasten(x)}</button>`, { w: d % 2 ? .6 : -.6, sp: d % 2 }); }).join('')}</div>`
         + zettel('blau', `<div class="felder">${[['0', 'Frühstück'], ['2', 'Mittag'], ['3', 'Abend']].map(([m, t]) => feld(t, p.mahl.includes(m), 0, 'gastZeit', m)).join('')}</div>`, { w: -.3 }),
       fuss: fussKnoepfe('Weiter', 'gastWeiter', 'gastZurueck', !(p.tage.length && p.mahl.length)) });
   },
@@ -376,12 +385,12 @@ const SICHTEN = {
   },
   woche() {
     const k = L.kosten(umfeld(), S.plan, S.obst), summe = k.summe;
-    const spalten = S.plan.tage.map((t, d) => `<div class="spalte"><p class="tagname klein">${TAGE[d]} ${kurzdatum(d)}</p>${t.map((s, m) => {
+    const spalten = S.plan.tage.map((t, d) => `<div class="spalte"><p class="tagname klein">${tagName(d)} ${kurzdatum(d)}</p>${t.map((s, m) => {
       const r = s.art === 'rezept' ? rezept(s.r) : null;
       const was = r ? esc(trennen(r.name)) : s.art === 'rest' ? RESTE : s.nichts ? 'Nichts passt zu euren Regeln' : 'Nichts geplant';
       const c = k.anteile[d * 4 + m];
       return zettel(FA[d], `<div class="klein karteninhalt"><p class="mahl">${MAHL[m]}${c ? `<b>${eur(c)}</b>` : ''}</p><button class="was" data-a="slot" data-v="${d}|${m}"><span>${was}</span></button>
-        <button class="tauschen" aria-label="${TAGE[d]}, ${MAHL[m]} tauschen" data-a="tausch" data-v="${d}|${m}">${Z(T, 19)}</button>
+        <button class="tauschen" aria-label="${tagName(d)}, ${MAHL[m]} tauschen" data-a="tausch" data-v="${d}|${m}">${Z(T, 19)}</button>
         <div class="leute">${leute().map(p => { const da = s.leute.includes(p.id); return `<button aria-pressed="${da}" aria-label="${esc(p.name)} ${da ? 'isst mit' : 'isst nicht mit'}" data-a="mit" data-v="${d}|${m}|${p.id}"><span class="${da ? 'da' : ''}">${esc(p.name.slice(0, 2))}${da ? '' : '<svg viewBox="0 0 33 28"><path d="M4 20C12 15 20 13 29 8" fill="none" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/></svg>'}</span></button>`; }).join('')}</div></div>`,
         { halt: 'tape', l: [58, 30, 70, 44][(d + m) % 4], s: [-4, 3, -3, 5][(d * 2 + m) % 4], w: WINKEL[(d * 3 + m) % 4], sp: (d + m) % 2 });
     }).join('')}</div>`).join('');
@@ -391,16 +400,16 @@ const SICHTEN = {
   },
   wer() {
     const { d, m } = sicht, s = S.plan.tage[d][m], r = s.art === 'rezept' ? rezept(s.r) : null;
-    seite({ titel: 'Wer isst mit?', unter: `${TAGE[d]}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
+    seite({ titel: 'Wer isst mit?', unter: `${tagName(d)}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
       inhalt: `<p class="frei">${r ? esc(r.name) : s.art === 'rest' ? RESTE : s.nichts ? 'Nichts passt zu euren Regeln' : 'Nichts geplant'}</p>`
         + zettel('weiss', `<div style="padding:8px 0">${leute().map(p => { const da = s.leute.includes(p.id); return `<div class="zeile"><button class="wahlfeld" style="width:320px" role="checkbox" aria-checked="${da}" data-a="mit" data-v="${d}|${m}|${p.id}">${kasten(da)}${esc(p.name)}</button></div>`; }).join('')}</div>`, { halt: 'magnet', w: .2 }) });
   },
   ganz() {
     const summe = gesamt();
-    const zeilen = S.plan.tage.map((t, d) => zettel(FA[d], `<span class="zelle">${TAGE[d].slice(0, 2)}</span>${t.map((s, m) => {
+    const zeilen = S.plan.tage.map((t, d) => zettel(FA[d], `<span class="zelle">${tagName(d).slice(0, 2)}</span>${t.map((s, m) => {
       const r = s.art === 'rezept' ? rezept(s.r) : null;
       const was = r ? esc(kurzname(r)) : s.art === 'rest' ? 'Schul\u00adessen' : s.nichts ? 'nichts passt' : Z(PLUS, 18);
-      return `<button class="zelle" aria-label="${TAGE[d]}, ${MAHL[m]}: ${r ? esc(r.name) : s.art === 'rest' ? RESTE : s.nichts ? 'nichts passt' : 'frei'}" data-a="slot" data-v="${d}|${m}"><span>${was}</span></button>`;
+      return `<button class="zelle" aria-label="${tagName(d)}, ${MAHL[m]}: ${r ? esc(r.name) : s.art === 'rest' ? RESTE : s.nichts ? 'nichts passt' : 'frei'}" data-a="slot" data-v="${d}|${m}"><span>${was}</span></button>`;
     }).join('')}`, { w: [.35, -.3, .25, -.35][d % 4], klasse: 'wochenraster eng' })).join('');
     seite({ titel: `Noch ${eur(S.budget - summe)} Euro`, unter: 'Alle Mahlzeiten und Obst, Richtpreise', unterKlein: true, nav: 0,
       knopf: `<button class="kopfknopf eng" data-a="nav" data-v="woche">Tag für Tag${Z(R, 20)}</button>`,
@@ -417,7 +426,7 @@ const SICHTEN = {
     sicht.leute = plan.tage[d][m].leute;
     const angebote = L.tauschAngebote(umfeld(), plan, d, m, S.budget, S.obst).filter(a => !(slot.art === 'rezept' && a.rezept.id === slot.r));
     const zeilen = angebote.map(a => `<button class="gericht" data-a="nimm" data-v="${a.rezept.id}">${foto(a.rezept, '', 54)}<span>${esc(a.rezept.name)}<br><b>${eur(a.anteil)}</b>${zeit(a.rezept)}</span></button>`).join('');
-    seite({ titel: 'Tauschen', unter: `${TAGE[d]}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
+    seite({ titel: 'Tauschen', unter: `${tagName(d)}, ${MAHL[m]}`, nav: 0, knopf: `<button class="kopfknopf" data-a="zurueck">${Z(LINKS)}Zurück</button>`,
       inhalt: (m > 0 ? zettel('weiss', `<button class="reihe" data-a="nimm" data-v="rest">${m === 1 ? 'Keine Brotbox' : RESTE}</button>`, { w: .3 }) : '')
         + (zeilen ? zettel('weiss', `<div style="padding:9px 0">${zeilen}</div>`, { halt: 'magnet', l: 320, w: 0 }) : `<p class="frei">${sicht.leute.length ? 'Gerade passt kein anderes Gericht zu euren Regeln und ins Budget.' : 'Zu dieser Mahlzeit ist niemand da.'}</p>`) });
   },
@@ -493,17 +502,28 @@ const neuerGast = w => gehe('gast', { w, p: Object.assign(neuePerson(''), { id: 
 /* Vor jedem neuen Wochenvorschlag: erst Brotbox, dann Anwesenheit */
 function fragen() {
   if (!S.personen.length) return gehe('leute');
-  const box = Object.fromEntries(S.personen.map(p => [p.id, JSON.parse(JSON.stringify(S.brotbox[p.id] || L.brotboxStandard(p)))]));
-  gehe('brotbox', { box, anw: JSON.parse(JSON.stringify(anwWoche(anstehend()))), von: ['woche', 'ganz', 'familie', 'leute'].includes(sicht.name) ? sicht.name : 'leute' });
+  const laeuft = S.plan && S.woche <= heuteIso() && L.plusTage(S.woche, 6) >= heuteIso();
+  const geplant = S.plan && S.woche > heuteIso() && S.woche <= L.plusTage(heuteIso(), 6);
+  /* Wer eine laufende oder geplante Woche neu plant, behält zunächst ihren Starttag */
+  const tag = geplant || (laeuft && !L.brauchtPlan(Object.keys(S.wochen), heuteIso())) ? S.woche : anstehend();
+  gehe('start', { tag, von: ['woche', 'ganz', 'familie', 'leute'].includes(sicht.name) ? sicht.name : 'leute' });
 }
-
-/* Jede Woche neu fragen: beim Start und beim Zurückkehren, solange die anstehende Woche keinen Plan hat. */
-const EINGABEN = ['brotbox', 'wann', 'gast', 'gaeste', 'gastAllergie', 'frage', 'name', 'laden', 'einr2', 'leute', 'zuwenig'];
+/* Die nächsten 7 Tage, davor der Beginn der laufenden Woche */
+function startTage() {
+  const tage = [0, 1, 2, 3, 4, 5, 6].map(n => L.plusTage(heuteIso(), n));
+  if (S.plan && S.woche < heuteIso() && L.plusTage(S.woche, 6) >= heuteIso()) tage.unshift(S.woche);
+  return tage;
+}
+/* Jede Woche neu fragen: beim Start und beim Zurückkehren, wenn der Plan ausläuft. */
+const EINGABEN = ['start', 'brotbox', 'wann', 'gast', 'gaeste', 'gastAllergie', 'frage', 'name', 'laden', 'einr2', 'leute', 'zuwenig'];
 function wochenfrage() {
   if (!S.fertig || !S.personen.length) return false;
-  const w = anstehend();
-  if (S.plan && S.woche === w) return false;
-  if (S.wochen[w]) { ladeWoche(w); sichere(); gehe('woche'); return false; }
+  const starts = Object.keys(S.wochen);
+  if (S.plan) {
+    const w = L.zeigeWoche(starts, S.woche, heuteIso());
+    if (w !== S.woche) { ladeWoche(w); sichere(); gehe('woche'); }
+  }
+  if (!L.brauchtPlan(starts, heuteIso())) return false;
   if (S.plan) sicht = { name: 'woche' };
   fragen();
   return true;
@@ -554,11 +574,11 @@ function zeigeBuehne(g) {
   let inhalt = MAHL.map((n, m) => t(M.mahlX, M.y0 + m * (M.h + M.gy) + M.mahlY, n)).join('');
   S.plan.tage.forEach((tag, d) => {
     const x = M.x0 + d * (M.b + M.gx);
-    inhalt += t(x + M.tagX, M.tagY, `${TAGE[d].slice(0, 2)} ${kurzdatum(d)}`);
+    inhalt += t(x + M.tagX, M.tagY, `${tagName(d).slice(0, 2)} ${kurzdatum(d)}`);
     tag.forEach((s, m) => {
       const y = M.y0 + m * (M.h + M.gy), r = s.art === 'rezept' ? rezept(s.r) : null, v = `${d}|${m}`;
       if (!r && s.art !== 'rest') {
-        inhalt += `<button class="t ${s.nichts ? 'nichts' : 'frei-feld'}" aria-label="${TAGE[d]}, ${MAHL[m]}: ${s.nichts ? 'nichts passt' : 'ergänzen'}" data-a="slot" data-v="${v}" style="left:${x + 4}px;top:${y + 13}px">${s.nichts ? 'nichts<br>passt' : Z(PLUS)}</button>`;
+        inhalt += `<button class="t ${s.nichts ? 'nichts' : 'frei-feld'}" aria-label="${tagName(d)}, ${MAHL[m]}: ${s.nichts ? 'nichts passt' : 'ergänzen'}" data-a="slot" data-v="${v}" style="left:${x + 4}px;top:${y + 13}px">${s.nichts ? 'nichts<br>passt' : Z(PLUS)}</button>`;
         return;
       }
       const name = `<span data-kurz="${r ? esc(kurzname(r)) : 'Schul\u00adessen'}">${r ? esc(trennen(r.name)) : RESTE}</span>`;
@@ -571,7 +591,7 @@ function zeigeBuehne(g) {
       const kreise = leute().map(p => { const da = s.leute.includes(p.id), innen = `<span class="${da ? 'da' : ''}">${kurzel(p)}${da ? '' : DURCH}</span>`;
         return g === 'tablet' ? `<i>${innen}</i>` : `<button aria-pressed="${da}" aria-label="${esc(p.name)} ${da ? 'isst mit' : 'isst nicht mit'}" data-a="mit" data-v="${v}|${p.id}">${innen}</button>`; }).join('');
       const ohne = leute().filter(p => !s.leute.includes(p.id)).map(p => p.name);
-      inhalt += zettel(FA[d], `<p class="mahl">${c ? eur(c) : ''}</p><button class="tauschen" aria-label="${TAGE[d]}, ${MAHL[m]} tauschen" data-a="tausch" data-v="${v}">${Z(T, 20)}</button>
+      inhalt += zettel(FA[d], `<p class="mahl">${c ? eur(c) : ''}</p><button class="tauschen" aria-label="${tagName(d)}, ${MAHL[m]} tauschen" data-a="tausch" data-v="${v}">${Z(T, 20)}</button>
         <button class="voll name" data-platz="${M.platz}" data-a="slot" data-v="${v}">${name}</button>
         ${g === 'tablet' ? `<button class="leute" aria-label="Wer isst mit?${ohne.length ? ' Ohne ' + esc(ohne.join(', ')) : ''}" data-a="wer" data-v="${v}">${kreise}</button>` : `<div class="leute">${kreise}</div>`}`,
         Object.assign(o, { halt: 'tape', l: [40, 24, 56, 34][(d + m) % 4], s: [-4, 3, -3, 5][(d * 2 + m) % 4] }));
@@ -622,7 +642,7 @@ function fuelleDruck(art) {
   const ziel = document.getElementById('druck');
   ziel.innerHTML = `
     <article class="blatt quer"><h1>Woche vom ${langdatum(0)} bis ${langdatum(6)}</h1><p>${eur(summe)} von ${euro(S.budget)} Euro für alle Mahlzeiten und Obst, Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>
-    <div class="plan"><span></span>${TAGE.map((t, d) => `<p class="tag" style="--f:${F[FA[d]]}">${t} ${kurzdatum(d)}</p>`).join('')}
+    <div class="plan"><span></span>${[0, 1, 2, 3, 4, 5, 6].map(d => `<p class="tag" style="--f:${F[FA[d]]}">${tagName(d)} ${kurzdatum(d)}</p>`).join('')}
     ${MAHL.map((n, m) => `<p class="mahl">${n}</p>` + S.plan.tage.map((t, d) => feld(t, d, m)).join('')).join('')}</div></article>
     <article class="blatt hoch"><h1>Einkaufszettel</h1><p>${langdatum(0)} bis ${langdatum(6)}, ${S.markt}, etwa ${eur(summe)} von ${euro(S.budget)} Euro, Richtpreise ${S.markt}, teils geschätzt, Stand ${stand()}</p>
     <div class="spalten ${gaenge.reduce((a, g) => a + g.waren.length, 0) > 55 ? 'dicht' : ''}">${gaenge.map(g => `<section class="gang" style="--f:${g.id === 'vorrat' ? '#8a8178' : F[g.farbe]}"><p class="kopf"><span>${g.name}</span><span>${g.summe === null ? '' : eur(g.summe)}</span></p>${g.waren.map(w => `<p class="ware"><b></b><span>${esc(w.text)}</span><span>${w.preis === null ? '' : eur(w.preis)}</span></p>`).join('')}</section>`).join('')}
@@ -704,7 +724,16 @@ const TUN = {
   box: v => { const [id, ja] = v.split('|'); sicht.box[id].ja = ja === '1'; zeige(); },
   boxTag: v => { const [id, d] = v.split('|'); sicht.box[id].tage[d] ^= 1; zeige(); },
   boxWeiter: () => { S.brotbox = sicht.box; sichere(); gehe('wann', { box: sicht.box, anw: sicht.anw, von: sicht.von, wer: 0 }); },
-  boxZurueck: () => gehe(sicht.von),
+  startTag: w => { sicht.tag = w; zeige(); },
+  startZurueck: () => gehe(sicht.von),
+  startWeiter: () => {
+    const w = sicht.tag;
+    S.startTag = L.wochentag(w);
+    const box = Object.fromEntries(S.personen.map(p => [p.id, JSON.parse(JSON.stringify(S.brotbox[p.id] || L.brotboxStandard(p)))]));
+    sichere();
+    gehe('brotbox', { box, anw: JSON.parse(JSON.stringify(anwWoche(w))), von: sicht.von });
+  },
+  boxZurueck: () => gehe('start', { tag: sicht.anw.woche, von: sicht.von }),
   wannZurueck: () => gehe('brotbox', { box: sicht.box, anw: sicht.anw, von: sicht.von }),
   wannWer: v => { sicht.wer = Number(v); zeige(); },
   wannMahl: v => {
@@ -760,7 +789,7 @@ const TUN = {
     const d = plan.tage.findIndex(t => t[3].art === 'rezept' && t[3].r === id);
     if (d >= 0) plan.tage[d][3] = { art: 'rest', leute: plan.tage[d][3].leute };
     else {
-      const frei = plan.tage.findIndex((t, i) => S.kochtage[i] && t[3].art !== 'rezept' && da(i, 3).length && L.pruefe(rezept(id), da(i, 3), ZUTATEN).ok);
+      const frei = plan.tage.findIndex((t, i) => S.kochtage[L.tagImPlan({ woche: S.woche }, i)] && t[3].art !== 'rezept' && da(i, 3).length && L.pruefe(rezept(id), da(i, 3), ZUTATEN).ok);
       if (frei < 0) return melde('Erst ein Gericht abwählen.');
       plan.tage[frei][3] = { art: 'rezept', r: id, leute: da(frei, 3).map(p => p.id) };
       if (gesamt(plan) > S.budget) return melde('Das passt nicht ins Budget. Wählt erst ein teureres ab.');

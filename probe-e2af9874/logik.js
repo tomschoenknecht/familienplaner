@@ -20,11 +20,22 @@ function uebernimm(p) {
   if (p) delete p.ohneSchwein;
   return p;
 }
-/* Welche Woche ansteht (Montag als "JJJJ-MM-TT"): die laufende, ab Freitag die nächste */
-function wocheFuer(heute) {
-  const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate(), 12), tag = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - tag + (tag >= 4 ? 7 : 0));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/* Eine Planwoche sind 7 Tage ab einem beliebigen Starttag. Ihr Name ist der Starttag "JJJJ-MM-TT";
+   im Plan zählt der Index 0 bis 6 ab diesem Tag. Wochentage: 0 = Montag. */
+const alsIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function plusTage(iso, n) { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return alsIso(d); }
+const wochentag = iso => (new Date(iso + 'T12:00').getDay() + 6) % 7;
+/* Wochentag des d-ten Plantags; ohne Angabe beginnt die Woche am Montag */
+const tagImPlan = (anw, d) => ((anw && anw.woche ? wochentag(anw.woche) : 0) + d) % 7;
+/* Der nächste Tag ab heute mit diesem Wochentag */
+const naechsterStart = (heute, tag) => plusTage(heute, (tag - wochentag(heute) + 7) % 7);
+/* Gefragt wird, sobald kein Plan mehr über die nächsten zwei Tage hinausreicht */
+const brauchtPlan = (starts, heute) => !starts.some(w => plusTage(w, 6) >= plusTage(heute, 3));
+/* Ist die gezeigte Woche vorbei, kommt die laufende, sonst die nächste geplante */
+function zeigeWoche(starts, gezeigt, heute) {
+  const offen = starts.filter(w => plusTage(w, 6) >= heute).sort();
+  if (offen.includes(gezeigt) || !offen.length) return gezeigt;
+  return offen.filter(w => w <= heute).pop() || offen[0];
 }
 const ALLERGEN_NAME = Object.fromEntries(ALLERGENE);
 const MAHLZEITEN = ['fruehstueck', 'brotbox', 'mittag', 'abend'];
@@ -275,9 +286,10 @@ function istDa(anw, pid, d, m) {
 const brotboxStandard = p => ({ ja: !!p.kind, tage: [1, 1, 1, 1, 1] });
 /* Brotbox nur an Schultagen, nur wenn gewählt und nicht den ganzen Tag abgemeldet */
 function hatBox(anw, p, d) {
-  if (gastIn(anw, p.id) || d > 4) return false;
+  const tag = tagImPlan(anw, d);
+  if (gastIn(anw, p.id) || tag > 4) return false;
   const b = (anw && anw.box && anw.box[p.id]) || brotboxStandard(p);
-  return !!(b.ja && b.tage[d]) && AM_TISCH.some(m => istDa(anw, p.id, d, m));
+  return !!(b.ja && b.tage[tag]) && AM_TISCH.some(m => istDa(anw, p.id, d, m));
 }
 
 /* Leere Woche: wer isst wann. tag 0 = Montag. Ohne anw sind alle da und die Kinder (sonst alle) haben eine Brotbox. */
@@ -286,7 +298,7 @@ function geruest(personen, kochtage, anw) {
   const box = kinder.length ? kinder : alle;
   const tage = [];
   for (let d = 0; d < 7; d++) {
-    const we = d > 4, koch = !!kochtage[d];
+    const we = tagImPlan(anw, d) > 4, koch = !!kochtage[tagImPlan(anw, d)];
     const gericht = () => ({ art: 'rezept', r: null, leute: alle.slice() });
     const rest = () => ({ art: 'rest', leute: alle.slice() });
     const tag = [gericht(), we ? { art: 'leer', leute: [] } : { art: 'rezept', r: null, leute: box.slice() },
@@ -335,7 +347,7 @@ function plane(umfeld, personen, kochtage, budget, opt) {
     }).filter(Boolean));
     const cands = vorrat.get(key);
     if (!cands.length) { slot.art = 'leer'; slot.nichts = true; delete slot.r; return; }
-    offen.push({ slot, m, cands, gruppe: GRUPPE(m), schultag: m === 0 && d < 5 });
+    offen.push({ slot, m, cands, gruppe: GRUPPE(m), schultag: m === 0 && tagImPlan(opt.anw, d) < 5 });
   }));
   const grenze = {};
   for (const g of Object.keys(GRENZE)) {
@@ -468,7 +480,8 @@ function bereinige(umfeld, plan) {
 }
 
 const Logik = { ALLERGENE, ALLERGEN_NAME, MAHLZEITEN, OBST, regeln, pruefe, trifft, obstErlaubt, portionen, mitesser, rezeptVon,
-  passtMahlzeit, bedarfSlot, kosten, einkauf, obstInfo, mengeVon, obstKosten, obstVorschlag, geruest, plane, tauschAngebote, setzeMitesser, bereinige, alleSlots, kopie, preise, preisStand, istDa, hatBox, brotboxStandard, STILE, gefaellt, SCHWEIN, uebernimm, wocheFuer };
+  passtMahlzeit, bedarfSlot, kosten, einkauf, obstInfo, mengeVon, obstKosten, obstVorschlag, geruest, plane, tauschAngebote, setzeMitesser, bereinige, alleSlots, kopie, preise, preisStand, istDa, hatBox, brotboxStandard, STILE, gefaellt, SCHWEIN, uebernimm,
+  alsIso, plusTage, wochentag, tagImPlan, naechsterStart, brauchtPlan, zeigeWoche };
 if (typeof module !== 'undefined' && module.exports) module.exports = Logik;
 else wurzel.Logik = Logik;
 })(this);
